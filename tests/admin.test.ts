@@ -124,6 +124,12 @@ describe("live sessions, logins and performance", () => {
     expect(p.speed.find((s) => s.page === "Home")!.loads).toBeGreaterThan(0); expect(p.use.active_week).toBeGreaterThan(0); expect(p.use.bytes).toBeGreaterThan(0);
     await many(`UPDATE visits SET last_seen_at = now() - interval '5 minutes' WHERE id = $1`, [id]); expect(await live(id)).toBeUndefined();
   });
+  it("starts each day at midnight in India, whatever time zone the database uses", async () => {
+    const before = (await performance()).days, day = before[28].day;
+    for (const time of ["00:30", "23:30"]) await many(`INSERT INTO visits (id, page, started_at) VALUES ($1, 'Home', $2)`, [randomUUID(), `${day}T${time}:00+05:30`]);
+    const after = (await performance()).days;
+    expect(after.map((d, i) => d.visits - before[i].visits)).toEqual(after.map((_, i) => (i === 28 ? 2 : 0)));
+  });
   it("rejects a full address or a bad id, so share links can't be recorded", async () => {
     for (const b of [{ id: randomUUID(), page: "/share/secret-token" }, { id: "x", page: "Home" }, { id: randomUUID(), page: "Home", load_ms: -1 }]) expect((await call("POST", "pulse", b)).status).toBe(400);
   });

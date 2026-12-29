@@ -174,7 +174,7 @@ export async function performance() {
         (SELECT count(*) FROM visits WHERE started_at >= d AT TIME ZONE 'Asia/Kolkata' AND started_at < (d + interval '1 day') AT TIME ZONE 'Asia/Kolkata' AND ${VISIT}) AS visits,
         (SELECT count(*) FROM users u WHERE u.created_at >= d AT TIME ZONE 'Asia/Kolkata' AND u.created_at < (d + interval '1 day') AT TIME ZONE 'Asia/Kolkata' AND ${REAL}) AS signups,
         (SELECT count(*) FROM logins l JOIN users u ON u.id = l.user_id WHERE l.kind = 'login' AND l.created_at >= d AT TIME ZONE 'Asia/Kolkata' AND l.created_at < (d + interval '1 day') AT TIME ZONE 'Asia/Kolkata' AND ${REAL}) AS logins
-      FROM generate_series((now() AT TIME ZONE 'Asia/Kolkata')::date - 29, (now() AT TIME ZONE 'Asia/Kolkata')::date, interval '1 day') d ORDER BY d`),
+      FROM generate_series(date_trunc('day', now() AT TIME ZONE 'Asia/Kolkata') - interval '29 days', date_trunc('day', now() AT TIME ZONE 'Asia/Kolkata'), interval '1 day') d ORDER BY d`),
     one<{ customers: number; active_week: number; with_journey: number; with_claude: number; journeys: number; tasks_done: number; bytes: number; since: Date }>(
       `WITH c AS (SELECT u.id FROM users u WHERE ${REAL}), j AS (SELECT j.id, w.owner_id FROM journeys j JOIN workspaces w ON w.id = j.workspace_id JOIN c ON c.id = w.owner_id)
        SELECT (SELECT count(*) FROM c) AS customers,
