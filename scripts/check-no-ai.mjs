@@ -1,0 +1,21 @@
+// Fails if any AI provider, SDK, endpoint or key name appears in the app, its config or its installed packages.
+import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+
+const BANNED = /openai|@anthropic-ai|api\.anthropic\.com|anthropic[_-]?api|gemini|generativelanguage|openrouter|langchain|llama|mistral|cohere|hugging ?face|replicate\.com|groq|ollama|@ai-sdk|ai_gateway/i;
+const SELF = /^(scripts\/check-no-ai\.mjs|README\.md|docs\/.*\.md)$/;
+const files = execFileSync("git", ["ls-files", "--cached", "--others", "--exclude-standard"], { encoding: "utf8" }).trim().split("\n");
+const hits = [];
+for (const f of files) {
+  if (SELF.test(f)) continue;
+  if (f === "package-lock.json") {
+    for (const name of Object.keys(JSON.parse(readFileSync(f, "utf8")).packages)) if (BANNED.test(name)) hits.push(`${f}: ${name}`);
+    continue;
+  }
+  readFileSync(f, "utf8").split("\n").forEach((line, i) => { if (BANNED.test(line)) hits.push(`${f}:${i + 1}: ${line.trim().slice(0, 120)}`); });
+}
+// The server should not call out to any host at all: list every server-side fetch for review.
+const fetches = files.filter((f) => /^(app|lib)\/.*\.tsx?$/.test(f)).filter((f) => /\bfetch\(|https?\.request|axios|undici/.test(readFileSync(f, "utf8")));
+if (fetches.length) hits.push(`server code makes network calls: ${fetches.join(", ")}`);
+if (hits.length) { console.error("AI references or outbound calls found:\n" + hits.join("\n")); process.exit(1); }
+console.log(`No AI providers, SDKs, endpoints or keys in ${files.length} files. Server code makes no outbound HTTP calls.`);

@@ -1,0 +1,44 @@
+@import "tailwindcss";
+@import "@fontsource-variable/inter";
+
+@theme {
+  --color-paper: #f7f6f2;
+  --color-panel: #ffffff;
+  --color-sunk: #eceae4;
+  --color-line: #dcd9d0;
+  --color-ink: #16141f;
+  --color-soft: #5d5968;
+  --color-violet: #4a26e8;
+  --color-violet-deep: #3714c4;
+  --color-violet-wash: #ebe7fd;
+  --color-done: #1d7a4b;
+  --color-done-wash: #e1f1e7;
+  --color-warn: #935600;
+  --color-warn-wash: #fbeecf;
+  --color-late: #b3261e;
+  --color-late-wash: #fae5e2;
+  --font-sans: "Inter Variable", Helvetica, Arial, sans-serif;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 10px;
+}
+
+@layer base {
+  html { color-scheme: light; -webkit-text-size-adjust: 100%; }
+  body { background: var(--color-paper); color: var(--color-ink); font-feature-settings: "cv11", "ss03"; line-height: 1.5; }
+  h1, h2, h3 { letter-spacing: -0.02em; line-height: 1.15; text-wrap: balance; }
+  button:not(:disabled), select, summary, [role="button"] { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--color-violet); outline-offset: 2px; border-radius: 4px; }
+  dialog { margin: auto; color: inherit; }
+  dialog::backdrop { background: rgb(22 20 31 / 0.4); }
+  ::selection { background: var(--color-violet-wash); }
+}
+
+@utility num { font-variant-numeric: tabular-nums; }
+@utility field {
+  width: 100%; min-height: 2.5rem; padding: 0.5rem 0.75rem; background: var(--color-panel);
+  border: 1px solid #b9b5aa; border-radius: var(--radius-md); font-size: 1rem; line-height: 1.4;
+  @media (min-width: 640px) { font-size: 0.875rem; }
+  &::placeholder { color: #85808d; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; scroll-behavior: auto !important; } }

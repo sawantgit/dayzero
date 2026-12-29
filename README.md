@@ -1,0 +1,101 @@
+# DayZero
+
+**Every beginning, figured out.** DayZero turns "I want to open a café" into an ordered launch plan with tasks, dependencies, a budget and documents, counted down to Day 0.
+
+It is a complete web app on its own. Connect Claude over MCP and Claude can build and update the same plans. **There is no AI inside DayZero**: Claude is the thinking layer, DayZero is the storage and execution layer.
+
+## How it fits together
+
+```
+ Person ── browser ──────────────┐
+                                 ▼
+                       ┌───────────────────┐        ┌────────────┐
+                       │ DayZero (Next.js) │───────▶│ PostgreSQL │
+                       │ web, API and /mcp │        └────────────┘
+                       └───────────────────┘
+                                 ▲
+ Person ── their own Claude ─────┘   MCP over HTTPS, OAuth sign-in
+```
+
+One deployable app, one database. The web API and the MCP tools call the same functions in `lib/services`, so both follow the same rules and see the same data.
+
+| Claude (outside) | DayZero (inside) |
+| --- | --- |
+| Understands the goal, decides the phases, writes tasks and documents, estimates costs | Stores, validates, checks permissions, does date and budget arithmetic, prevents dependency loops, tracks progress, shares |
+
+DayZero never calls Claude or any other model. `npm run check:no-ai` fails if an AI provider, SDK, endpoint or key name appears in the code or the installed packages, or if server code makes any outbound HTTP call.
+
+## MCP server
+
+- Address: `https://<your-app>/mcp` (Streamable HTTP, stateless, official TypeScript SDK)
+- Sign-in: OAuth 2.1 with PKCE, dynamic client registration, one-hour access tokens and rotating refresh tokens. Clients that can't sign in can send a personal access token made in Settings.
+
+| Tool | What it does |
+| --- | --- |
+| `create_journey` | Creates a journey and returns its id and URL |
+| `get_journey` | Returns phases, tasks, states, budget and totals |
+| `add_phase` | Adds a phase |
+| `add_task` | Adds a task with priority, deadline, cost and dependencies |
+| `update_task` | Changes any field of a task |
+| `update_journey` | Changes journey details |
+| `add_budget_item` | Adds an expected expense |
+| `add_document` | Stores written content, a PDF or an image |
+| `get_progress` | Returns calculated progress, overdue tasks and budget use |
+| `share_journey` | Creates a read-only link that can be turned off |
+| `list_journeys` (extra) | Finds a journey by name, so "update the coffee shop plan" works |
+| `add_tasks` (extra) | Adds up to 60 tasks in one call, all or nothing |
+
+Repeated create calls return the existing record instead of a duplicate. Errors are structured as `{ "error": { "code", "message", "details" } }`. No tool deletes anything.
+
+### Connect Claude
+
+1. In Claude, open Settings, then Connectors, and add a custom connector.
+2. Paste `https://<your-app>/mcp` and leave the advanced fields empty.
+3. Select Connect, log in to DayZero and allow access.
+
+Claude Code: `claude mcp add --transport http dayzero https://<your-app>/mcp`, then `/mcp` to sign in.
+
+## Deploy
+
+See [docs/DEPLOY.md](docs/DEPLOY.md).
+
+## Run it locally
+
+Needs Node 20.9+ and PostgreSQL 15+.
+
+```bash
+npm install
+export DATABASE_URL=postgres://localhost/dayzero
+npm run migrate
+npm run dev
+```
+
+## Tests
+
+```bash
+npm test                 # calculations, services, isolation and OAuth (needs DATABASE_URL to a migrated scratch database)
+npm run check:no-ai
+BASE_URL=http://localhost:3000 npm run test:e2e   # whole journey in a real browser with the official MCP client
+```
+
+The end-to-end test also runs against a live deployment. It creates two throwaway accounts there.
+
+## Rules worth knowing
+
+- **Task state** is worked out, not stored: a task is *blocked* until everything it depends on is completed, then *ready*. Completing out of order needs confirmation, in the app and over MCP.
+- **Budget** never counts a cost twice: a task's own cost counts only while no expense is linked to that task. Remaining is budget minus spent. Variance is estimate minus actual, where an actual is recorded. Pending is the unpaid part of everything not fully paid.
+- **100%** means every task is complete. Percentages round down.
+
+## Security
+
+- Every read and write goes through an ownership check in `lib/services/core.ts`. Another person's record is reported as not found. Composite foreign keys stop records from crossing journeys.
+- Passwords use scrypt. Session, OAuth and access tokens are stored only as hashes. Share link tokens are stored readable so the owner can copy the link again; they are 256-bit random and stop working when turned off.
+- File types are read from the file's bytes. Files are served only to their owner.
+- Share links are built from an explicit list of public fields. Notes, people, vendors, documents and activity are never included.
+
+## Known limits
+
+- Files are kept in PostgreSQL, up to 4 MB each and 100 MB per workspace. Move them to object storage before heavy use.
+- No email yet, so no password reset or email verification.
+- Pricing on the landing page is a proposal. No plan limits are enforced and no payments are taken.
+- One owner per journey. Others get read-only links; there are no editing collaborators.

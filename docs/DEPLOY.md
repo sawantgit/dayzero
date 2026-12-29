@@ -1,0 +1,37 @@
+# Deploying DayZero
+
+The web app, the API and the MCP server are one Next.js app, so there is one deployment and one database.
+
+## Vercel and Neon
+
+1. In Vercel, choose **Add New, Project** and import this repository. Leave the build settings as they are.
+2. Before the first deploy, or straight after it fails for lack of a database: open **Storage**, create a **Neon** Postgres database and connect it to the project. This sets `DATABASE_URL`.
+3. In **Settings, Environment Variables**, add for Production:
+
+   | Name | Value |
+   | --- | --- |
+   | `DEMO_EMAIL` | Email for the evaluator account |
+   | `DEMO_PASSWORD` | A strong password for it |
+   | `CONTACT_EMAIL` | Optional, shown in the footer |
+   | `APP_URL` | Only for a custom domain, for example `https://dayzero.example` |
+
+4. Deploy. The build applies the migrations and creates the evaluator account once.
+5. Check that production is public: **Settings, Deployment Protection** must not require a Vercel login on the production address, or Claude can't reach it.
+
+Use a separate database for preview deployments, because every build runs migrations.
+
+## Check it
+
+```bash
+curl https://<your-app>/api/health                 # {"status":"ok","database":"ok"}
+curl -i -X POST https://<your-app>/mcp             # 401 with a WWW-Authenticate header
+BASE_URL=https://<your-app> npm run test:e2e
+```
+
+## Somewhere else
+
+Any host that runs Node 20.9+ works: `npm install`, `npm run build`, `npm start`, with `DATABASE_URL` and `APP_URL` set and HTTPS in front. The proxy must set `X-Forwarded-For` itself, because sign-in limits rely on it.
+
+## Changing the evaluator password
+
+The account is created only once. Log in as the evaluator and change it in Settings.
