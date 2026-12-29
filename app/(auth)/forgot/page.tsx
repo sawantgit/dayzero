@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ForgotForm } from "@/components/auth-forms";
 
 export const metadata: Metadata = { title: "Reset your password" };
+export const dynamic = "force-dynamic"; // whether email is set up is read when the page opens, not when the site is built
 export default function Page() {
   return (
     <>
