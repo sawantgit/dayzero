@@ -1,4 +1,5 @@
 import { ZodError, type z } from "zod";
+import { adminConfig, deleteCustomer, endAdmin, isAdmin, setSuspended, signOutCustomer } from "./admin";
 import * as A from "./auth";
 import { many, one, tx } from "./db";
 import { AppError } from "./errors";
@@ -6,6 +7,7 @@ import * as S from "./schemas";
 import { hashPassword, verifyPassword } from "./crypto";
 import { createSandbox } from "./demo";
 import { checkAuthorize, createApiToken, deleteApiToken, disconnect, issueCode } from "./oauth";
+import { recordProblem } from "./problems";
 import { addBudgetItem, deleteBudgetItem, updateBudgetItem } from "./services/budget";
 import { MAX_FILE_BYTES, addDocument, deleteDocument, readDocument, updateDocument } from "./services/documents";
 import { createJourney, deleteJourney, journeyRevision, updateJourney } from "./services/journeys";
@@ -21,6 +23,11 @@ const route = (method: string, path: string, run: Handler, isPublic = false): Ro
   method, run, public: isPublic, pattern: new RegExp(`^${path.replace(":id", "([\\w-]+)")}$`),
 });
 const pub = (method: string, path: string, run: Handler) => route(method, path, run, true);
+/** Answers "not found" to everyone else, the same as an address that doesn't exist. */
+const admin = (method: string, path: string, run: Handler) => route(method, path, async (r) => {
+  if (!(await isAdmin())) throw new AppError("not_found", "Not found.");
+  return run(r);
+});
 const json = async (req: Request) => {
   try { return await req.json(); } catch { throw new AppError("invalid_input", "The request body is not valid JSON."); }
 };
@@ -29,7 +36,10 @@ const ROUTES: Route[] = [
   // Account
   pub("POST", "auth/register", async ({ req, body }) => {
     await A.rateLimit(`signup:${A.clientIp(req)}`, 20, 3600);
-    await A.startSession(await A.createUser(await body(S.register)), "signup");
+    const input = await body(S.register);
+    // The owner's address is proved with an emailed code, so nobody can claim it with a password first.
+    if (input.email === adminConfig()?.email) throw new AppError("conflict", "An account with this email already exists. Log in instead.");
+    await A.startSession(await A.createUser(input), "signup");
   }),
   pub("POST", "auth/login", async ({ req, body }) => {
     const { email, password } = await body(S.login);
@@ -37,14 +47,13 @@ const ROUTES: Route[] = [
     await A.rateLimit(`login:${A.clientIp(req)}:${email}`, 10, 900);
     await A.startSession(await A.authenticate(email, password), "login");
   }),
-  pub("POST", "auth/logout", () => A.endSession()),
+  pub("POST", "auth/logout", async () => { await endAdmin(); await A.endSession(); }),
   pub("POST", "auth/demo", async ({ req }) => {
     await A.rateLimit(`demo:${A.clientIp(req)}`, 10, 3600);
     await A.startSession(await createSandbox(), "demo");
   }),
   pub("POST", "pulse", async ({ req, body }) => {
-    const { id, page } = await body(S.pulse);
-    await A.recordVisit(req, id, page);
+    await A.recordVisit(req, await body(S.pulse));
     return new Response(null, { status: 204 });
   }),
   route("PATCH", "me", async ({ user, body }) => {
@@ -77,6 +86,12 @@ const ROUTES: Route[] = [
     to.searchParams.set("iss", origin);
     return { redirect: to.toString() };
   }),
+
+  // Admin
+  admin("POST", "admin/customers/:id/sign-out", ({ id }) => signOutCustomer(S.id.parse(id))),
+  admin("POST", "admin/customers/:id/pause", ({ id }) => setSuspended(S.id.parse(id), true)),
+  admin("POST", "admin/customers/:id/restore", ({ id }) => setSuspended(S.id.parse(id), false)),
+  admin("DELETE", "admin/customers/:id", async ({ id, body }) => deleteCustomer(S.id.parse(id), (await body(S.login.pick({ email: true }))).email)),
 
   // Journeys
   route("POST", "journeys", async ({ req, ctx }) => {
@@ -164,6 +179,7 @@ export async function handle(req: Request, path: string): Promise<Response> {
       return errorBody("invalid_input", i.path.length ? `${String(i.path[0]).replace(/_/g, " ")}: ${i.message}` : i.message, 400, e.issues.map((x) => ({ path: x.path, message: x.message })));
     }
     console.error(`${req.method} /api/${path} failed`, e);
+    await recordProblem(`${req.method} /api/${path}`);
     return errorBody("internal", "Something went wrong on our side. Your change was not saved. Try again.", 500);
   }
 }

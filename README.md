@@ -104,11 +104,13 @@ The end-to-end test also runs against a live deployment. It creates two throwawa
 
 ## Admin page
 
-`/admin` shows who is on the site now, recent logins and accounts. The owner enters their email, receives a 6-digit code and is signed in for 12 hours. It is closed until two environment variables are set:
+The owner uses the normal dashboard with an extra Admin section: who is on the site now, customers, logins and sign-ups, and performance. They enter their email at `/admin`, receive a 6-digit code, and are signed in to their own DayZero account with admin access for 12 hours. A normal login never grants admin access, and nobody can register the owner's address with a password. Admin pages show names, emails, dates and counts, never what is in a plan or a document. From a customer's page the owner can sign them out, pause or restore the account, or delete it.
+
+It is closed until two environment variables are set:
 
 - `ADMIN_EMAIL`: the one address that may enter.
 - `NEON_AUTH_BASE_URL`: set by Neon's Vercel integration. Neon Auth sends and checks the codes. Add the site's address to its trusted domains.
 
 Codes are sent by Neon's shared sender. Neon recommends your own SMTP sender for reliable delivery; set one in the Neon console if codes arrive late.
 
-Open tabs report once a minute with a random ID and the section they are on. No IP address, device or full page address is stored with a visit. Visits are kept for 30 days and logins for 90.
+Open tabs report once a minute with a random ID and the section they are on. No IP address, device or full page address is stored with a visit. Visits, page load times and error counts are kept for 30 days and logins for 90.

@@ -73,4 +73,4 @@ export const register = z.object({ name: text(80).min(1, "Enter your name"), ema
 export const login = z.object({ email, password: z.string().max(200) });
 export const profile = z.strictObject({ name: text(80).min(1), timezone, workspace_name: text(80).min(1), onboarded: z.literal(true) }).partial();
 export const passwordChange = z.object({ current_password: z.string().max(200), new_password: password });
-export const pulse = z.strictObject({ id, page: z.enum(PAGES) });
+export const pulse = z.strictObject({ id, page: z.enum(PAGES), load_ms: z.int().min(1).max(120_000).optional() });

@@ -35,7 +35,7 @@ export async function sharedView(token: string) {
   const row = await one<Journey & { share_id: string; access_type: AccessType; owner_id: string; timezone: string }>(
     `SELECT ${JOURNEY_COLS}, s.id AS share_id, s.access_type, u.id AS owner_id, u.timezone FROM share_links s
      JOIN journeys j ON j.id = s.journey_id JOIN workspaces w ON w.id = j.workspace_id JOIN users u ON u.id = w.owner_id
-     WHERE s.token = $1 AND s.revoked_at IS NULL AND (u.sandbox_expires_at IS NULL OR u.sandbox_expires_at > now())`, [token]);
+     WHERE s.token = $1 AND s.revoked_at IS NULL AND (u.sandbox_expires_at IS NULL OR u.sandbox_expires_at > now()) AND u.suspended_at IS NULL`, [token]);
   if (!row) return null;
   const today = todayIn(row.timezone);
   const plan = await loadPlan(row, today);

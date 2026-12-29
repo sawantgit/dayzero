@@ -1,0 +1,54 @@
+import Link from "next/link";
+import type { ReactNode } from "react";
+import type { Login } from "@/lib/admin";
+import { formatDate } from "@/lib/domain/dates";
+
+const IST = "Asia/Kolkata";
+export const when = (d: Date) => new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: IST }).format(d);
+export const onDay = (d: Date) => new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: IST }).format(d);
+export const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+export const size = (b: number) => (b < 1024 * 1024 ? `${Math.max(b ? 1 : 0, Math.round(b / 1024))} KB` : `${(b / 1048576).toFixed(b < 10 * 1048576 ? 1 : 0)} MB`);
+export const seconds = (ms: number) => (ms < 1000 ? `${Math.round(ms)} ms` : `${(ms / 1000).toFixed(1)} s`);
+
+export const List = ({ children }: { children: ReactNode }) => <ul className="divide-y divide-line border-y border-line">{children}</ul>;
+export const Quiet = ({ children }: { children: ReactNode }) => <p className="border-y border-line py-4 text-sm text-soft">{children}</p>;
+/** A person on the left, what happened on the right. The whole row opens the customer when there is one. */
+export function PersonRow({ name, email, href, main, sub }: { name: string; email?: string | null; href?: string | null; main: ReactNode; sub: ReactNode }) {
+  const body = <>
+    <span className="min-w-0"><span className="font-medium group-hover:text-violet">{name}</span>{email && <span className="block truncate text-soft">{email}</span>}</span>
+    <span className="num shrink-0 text-right">{main}<span className="block text-soft">{sub}</span></span>
+  </>;
+  const cls = "group flex items-baseline justify-between gap-4 py-3 text-sm";
+  return <li>{href ? <Link href={href} className={cls}>{body}</Link> : <div className={cls}>{body}</div>}</li>;
+}
+export const KIND = { signup: "Signed up", login: "Logged in", demo: "Opened the demo" };
+export const LoginRow = ({ l }: { l: Login }) => <PersonRow name={l.name ?? (l.kind === "demo" ? "Demo user" : "Deleted account")} email={l.email} href={l.customer_id && `/admin/customers/${l.customer_id}`} main={KIND[l.kind]} sub={when(l.created_at)} />;
+
+export const Stats = ({ items }: { items: [string, ReactNode][] }) => (
+  <dl className="grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-3 lg:grid-cols-5">
+    {items.map(([k, v]) => <div key={k} className="flex flex-col-reverse justify-end"><dt className="text-sm text-soft">{k}</dt><dd className="num text-2xl font-semibold">{v}</dd></div>)}
+  </dl>
+);
+
+/** One measure a day, on its own axis. Each column is a full-height hover and focus target; the same numbers are in the table below. */
+export function DayBars({ title, unit, data }: { title: string; unit: string; data: { day: string; n: number }[] }) {
+  const total = data.reduce((s, d) => s + d.n, 0), max = Math.max(...data.map((d) => d.n));
+  const ends = [data[0], data[Math.floor(data.length / 2)], data[data.length - 1]];
+  return (
+    <figure className="min-w-0">
+      <figcaption className="flex items-baseline justify-between gap-3"><span className="font-semibold">{title}</span><span className="num text-sm text-soft">{total} in 30 days</span></figcaption>
+      <div className="mt-3 flex items-stretch gap-2">
+        <div className="num flex w-7 flex-col justify-between text-right text-xs text-soft" aria-hidden><span>{max || ""}</span><span>0</span></div>
+        <div className="relative flex h-28 flex-1 items-stretch gap-0.5 border-y border-line border-b-[#b9b5aa]">
+          {data.map((d, i) => (
+            <div key={d.day} className="group relative flex min-w-0 flex-1 items-end hover:bg-sunk">
+              <div className="w-full rounded-t-[3px] bg-violet group-hover:bg-violet-deep" style={{ height: d.n ? `max(3px, ${(d.n / max) * 100}%)` : 0 }} />
+              <span className={`num pointer-events-none absolute bottom-full z-10 mb-1 hidden rounded bg-ink px-2 py-1 text-xs whitespace-nowrap text-white group-hover:block ${i < 6 ? "left-0" : i > 23 ? "right-0" : "left-1/2 -translate-x-1/2"}`}>{formatDate(d.day)}: {count(d.n, unit)}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+      <div className="mt-1.5 ml-9 flex justify-between text-xs text-soft" aria-hidden>{ends.map((d, i) => <span key={d.day}>{i === 2 ? "Today" : formatDate(d.day)}</span>)}</div>
+    </figure>
+  );
+}

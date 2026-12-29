@@ -2,6 +2,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import type { Ctx } from "./auth";
 import { AppError } from "./errors";
+import { recordProblem } from "./problems";
 import * as S from "./schemas";
 import { MAX_FILE_BYTES, addDocument } from "./services/documents";
 import { addBudgetItem } from "./services/budget";
@@ -30,6 +31,7 @@ const run = <A>(fn: (args: A) => Promise<Json>) => async (args: A) => {
   } catch (e) {
     if (e instanceof AppError) return reply({ error: { code: e.code, message: e.message, ...(e.details ? { details: e.details } : {}) } }, true);
     console.error("mcp tool failed", e);
+    await recordProblem("Claude connection");
     return reply({ error: { code: "internal", message: "DayZero couldn't complete this. Try again in a moment." } }, true);
   }
 };

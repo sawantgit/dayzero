@@ -37,6 +37,9 @@ try {
   await step("admin page is closed to visitors", async () => {
     await page.goto(`${BASE}/admin`); await page.getByRole("heading", { name: "Admin" }).waitFor();
     assert.equal(await page.getByText("live now").count(), 0);
+    for (const p of ["customers", "logins", "performance", `customers/${crypto.randomUUID()}`]) { await page.goto(`${BASE}/admin/${p}`); await page.waitForURL("**/admin/sign-in"); }
+    assert.equal((await context.request.delete(`${BASE}/api/admin/customers/${crypto.randomUUID()}`, { data: { email } })).status(), 401);
+    assert.equal((await context.request.post(`${BASE}/api/pulse`, { data: { id: "00000000-0000-4000-8000-000000000e2e", page: "Home", load_ms: 500 } })).status(), 204); // left out of the owner's numbers
     // Only with ADMIN_CODE_TO set does this send a real email; otherwise nobody is contacted.
     await page.getByLabel("Email").fill(process.env.ADMIN_CODE_TO || "nobody@test.example"); await page.getByRole("button", { name: "Email me a code" }).click();
     await page.getByLabel("Code").fill("000000"); await page.getByRole("button", { name: "Open the dashboard" }).click(); 
@@ -52,6 +55,7 @@ try {
     await page.goto(`${BASE}/overview`); await page.waitForURL("**/login");
     await page.getByLabel("Email").fill(email); await page.getByLabel("Password").fill("wrong-password"); await page.getByRole("button", { name: "Log in" }).click(); await page.getByText("don't match an account").waitFor();
     await page.getByLabel("Password").fill(password); await page.getByRole("button", { name: "Log in" }).click(); await page.waitForURL("**/overview"); await page.reload(); await page.getByText("Welcome, Asha").waitFor();
+    assert.equal(await page.getByRole("heading", { name: "Admin" }).count(), 0); await page.goto(`${BASE}/admin/customers`); await page.waitForURL("**/admin/sign-in"); await page.goto(`${BASE}/overview`);
   });
   let manual = "";
   await step("create a journey without Claude", async () => {

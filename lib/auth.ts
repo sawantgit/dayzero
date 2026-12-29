@@ -2,7 +2,6 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
 import { many, one, tx, type Db } from "./db";
-import { recordLogin } from "./admin";
 import { AppError } from "./errors";
 import { hashPassword, randomToken, sha256, verifyPassword } from "./crypto";
 import { todayIn } from "./domain/dates";
@@ -16,7 +15,7 @@ export type Ctx = { userId: string; workspaceId: string; today: string; source: 
 
 const USER_SQL = `SELECT u.id, u.email, u.name, u.timezone, u.onboarded_at, u.sandbox_expires_at, w.id AS workspace_id, w.name AS workspace_name
   FROM users u JOIN LATERAL (SELECT id, name FROM workspaces WHERE owner_id = u.id ORDER BY created_at LIMIT 1) w ON true`;
-const LIVE = `(u.sandbox_expires_at IS NULL OR u.sandbox_expires_at > now())`;
+const LIVE = `(u.sandbox_expires_at IS NULL OR u.sandbox_expires_at > now()) AND u.suspended_at IS NULL`;
 
 export const ctxFor = (u: User, source = "web"): Ctx => ({ userId: u.id, workspaceId: u.workspace_id, today: todayIn(u.timezone), source });
 export const userById = (id: string) => one<User>(`${USER_SQL} WHERE u.id = $1 AND ${LIVE}`, [id]);
@@ -38,13 +37,18 @@ export async function createUser(input: { name: string; email: string; password:
 
 let dummyHash: Promise<string> | undefined;
 export async function authenticate(email: string, password: string): Promise<string> {
-  const u = await one<{ id: string; password_hash: string }>(`SELECT u.id, u.password_hash FROM users u WHERE lower(u.email) = $1 AND ${LIVE}`, [email]);
+  const u = await one<{ id: string; password_hash: string; suspended_at: Date | null }>(`SELECT u.id, u.password_hash, u.suspended_at FROM users u WHERE lower(u.email) = $1 AND u.sandbox_expires_at IS NULL`, [email]);
   // Spend the same time when the account does not exist, so the reply does not reveal which emails are registered.
   const ok = await verifyPassword(password, u?.password_hash ?? (await (dummyHash ??= hashPassword("no-such-account"))));
   if (!u || !ok) throw new AppError("unauthenticated", "That email and password don't match an account.");
+  if (u.suspended_at) throw new AppError("forbidden", "This account is paused. Contact the person who runs DayZero.");
   return u.id;
 }
 
+async function recordLogin(userId: string, kind: "signup" | "login" | "demo") {
+  // Kept for 90 days, as the privacy page says.
+  await many(`WITH old AS (DELETE FROM logins WHERE created_at < now() - interval '90 days') INSERT INTO logins (user_id, kind) VALUES ($1, $2)`, [userId, kind]);
+}
 /** `kind` is what the login history shows; leave it out when the person was already signed in. */
 export async function startSession(userId: string, kind?: "signup" | "login" | "demo") {
   const token = randomToken();
@@ -71,16 +75,16 @@ export async function requirePageUser(): Promise<User> {
   return (await currentUser()) ?? redirect("/login");
 }
 
-/** An open tab saying it is still open. One update a minute; a new tab adds one row. */
-export async function recordVisit(req: Request, id: string, page: string) {
+/** An open tab saying it is still open. One update a minute; a new tab adds one row. `loadMs` comes once per page load. */
+export async function recordVisit(req: Request, v: { id: string; page: string; load_ms?: number }) {
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
-  const args = [id, page, token ? sha256(token) : ""];
+  const args = [v.id, v.page, token ? sha256(token) : "", v.load_ms ?? null];
   const WHO = `(SELECT user_id FROM sessions WHERE token_hash = $3 AND expires_at > now())`;
-  if (await one(`UPDATE visits SET last_seen_at = now(), page = $2, user_id = ${WHO} WHERE id = $1 RETURNING 1 AS ok`, args)) return;
+  if (await one(`UPDATE visits SET last_seen_at = now(), page = $2, user_id = ${WHO}, load_ms = coalesce($4::int, load_ms), load_page = CASE WHEN $4::int IS NULL THEN load_page ELSE $2 END WHERE id = $1 RETURNING 1 AS ok`, args)) return;
   await rateLimit(`visit:${clientIp(req)}`, 200, 3600);
   await many(`DELETE FROM rate_limits WHERE resets_at < now() - interval '1 day'`); // IP addresses do not linger
   await many(`WITH old AS (DELETE FROM visits WHERE last_seen_at < now() - interval '30 days')
-    INSERT INTO visits (id, page, user_id) VALUES ($1, $2, ${WHO}) ON CONFLICT DO NOTHING`, args);
+    INSERT INTO visits (id, page, user_id, load_ms, load_page) VALUES ($1, $2, ${WHO}, $4::int, CASE WHEN $4::int IS NULL THEN NULL ELSE $2 END) ON CONFLICT DO NOTHING`, args);
 }
 
 /** Only same-site paths may be used as a post-login destination. */

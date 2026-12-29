@@ -3,6 +3,7 @@ import { headers } from "next/headers";
 import { ConnectSteps } from "@/components/connect-steps";
 import { Connections, PasswordForm, ProfileForm } from "@/components/settings-forms";
 import { PageHead } from "@/components/ui";
+import { adminConfig } from "@/lib/admin";
 import { requirePageUser } from "@/lib/auth";
 import { listApiTokens, listConnections } from "@/lib/oauth";
 import { appUrl } from "@/lib/url";
@@ -21,7 +22,7 @@ export default async function Page() {
       <PageHead title="Settings" />
       <Section title="Profile" note="Your name appears to people who keep a journey you share."><ProfileForm name={u.name} email={u.sandbox_expires_at ? "Demo account" : u.email} timezone={u.timezone} workspace={u.workspace_name} zones={zones} /></Section>
       <Section title="Claude" note="Let Claude build and update your journeys."><ConnectSteps url={url} /><div className="mt-9"><Connections connections={connections} tokens={tokens} /></div></Section>
-      {!u.sandbox_expires_at && <Section title="Password" note="Changing it signs you out on other devices."><PasswordForm /></Section>}
+      {u.email !== adminConfig()?.email && !u.sandbox_expires_at && <Section title="Password" note="Changing it signs you out on other devices."><PasswordForm /></Section>}
     </>
   );
 }
