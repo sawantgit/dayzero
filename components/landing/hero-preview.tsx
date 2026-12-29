@@ -51,7 +51,7 @@ export function HeroPreview({ plans, today }: { plans: PreviewPlan[]; today: str
           })}</ol>
         </div>
         <div className="flex min-h-[19rem] flex-col p-4 sm:p-5">
-          <div className="mb-2 flex items-baseline justify-between gap-3"><h2 className="font-semibold">Ready to start</h2><span className="num text-xs text-soft">{waiting} waiting their turn</span></div>
+          <div className="mb-2 flex items-baseline justify-between gap-3"><h2 className="font-semibold whitespace-nowrap">Ready to start</h2><span className="num text-xs text-soft">{waiting} waiting</span></div>
           {building ? <p className="py-2 text-sm text-soft">Putting {tasks.length} tasks in order…</p> : <ul className="divide-y divide-line">{list.map((t) => {
             const on = done.includes(t.id);
             return <li key={t.id} className="animate-in"><button type="button" aria-pressed={on} onClick={() => (on ? undo(t.id) : setDone((d) => [...d, t.id]))} className="flex w-full items-center gap-3 rounded-md px-1 py-2.5 text-left text-sm transition-colors hover:text-accent-text">
