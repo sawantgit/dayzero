@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import type { Login } from "@/lib/admin";
+import type { AccountType, Login } from "@/lib/admin";
 import { formatDate } from "@/lib/domain/dates";
 
 const IST = "Asia/Kolkata";
@@ -12,17 +12,23 @@ export const seconds = (ms: number) => (ms < 1000 ? `${Math.round(ms)} ms` : `${
 
 export const List = ({ children }: { children: ReactNode }) => <ul className="divide-y divide-line border-y border-line">{children}</ul>;
 export const Quiet = ({ children }: { children: ReactNode }) => <p className="border-y border-line py-4 text-sm text-soft">{children}</p>;
-/** A person on the left, what happened on the right. The whole row opens the customer when there is one. */
-export function PersonRow({ name, email, href, main, sub }: { name: string; email?: string | null; href?: string | null; main: ReactNode; sub: ReactNode }) {
+/** "Chrome on Android, Ranchi, India" */
+export const from = (x: { device: string | null; place: string | null }) => [x.device, x.place].filter(Boolean).join(", ");
+export const TYPE_NAME: Record<AccountType, string> = { customer: "Customer", demo: "Demo", test: "Test" };
+/** Says so when an account is not a customer. */
+export const TypeTag = ({ type }: { type?: AccountType | null }) => (type && type !== "customer" ? <span className={`ml-2 inline-block rounded px-1.5 py-0.5 text-xs font-normal ${type === "demo" ? "bg-accent-wash text-accent-text" : "bg-sunk text-soft"}`}>{TYPE_NAME[type]}</span> : null);
+/** A person on the left, what happened on the right. The whole row opens the account when there is one. */
+export function PersonRow({ name, email, note, type, href, main, sub }: { name: string; email?: string | null; note?: string; type?: AccountType | null; href?: string | null; main: ReactNode; sub: ReactNode }) {
   const body = <>
-    <span className="min-w-0"><span className="font-medium group-hover:text-accent-text">{name}</span>{email && <span className="block truncate text-soft">{email}</span>}</span>
+    <span className="min-w-0"><span className="font-medium group-hover:text-accent-text">{name}</span><TypeTag type={type} />{email && <span className="block text-soft wrap-anywhere">{email}</span>}{note && <span className="block text-soft">{note}</span>}</span>
     <span className="num shrink-0 text-right">{main}<span className="block text-soft">{sub}</span></span>
   </>;
   const cls = "group flex items-baseline justify-between gap-4 py-3 text-sm";
   return <li>{href ? <Link href={href} className={cls}>{body}</Link> : <div className={cls}>{body}</div>}</li>;
 }
-export const KIND = { signup: "Signed up", login: "Logged in", demo: "Opened the demo" };
-export const LoginRow = ({ l }: { l: Login }) => <PersonRow name={l.name ?? (l.kind === "demo" ? "Demo user" : "Deleted account")} email={l.email} href={l.customer_id && `/admin/customers/${l.customer_id}`} main={KIND[l.kind]} sub={when(l.created_at)} />;
+export const KIND = { signup: "Signed up", login: "Logged in", demo: "Opened the demo", reset: "Reset their password" };
+export const LoginRow = ({ l }: { l: Login }) => <PersonRow name={l.name ?? (l.kind === "demo" ? "Ended demo" : "Deleted account")} email={l.email} note={from(l)} type={l.type} href={l.account_id && `/admin/accounts/${l.account_id}`} main={KIND[l.kind]} sub={when(l.created_at)} />;
+export const stayed = (a: Date, b: Date) => { const m = Math.round((b.getTime() - a.getTime()) / 60_000); return m < 1 ? "under a minute" : m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`; };
 
 export const Stats = ({ items }: { items: [string, ReactNode][] }) => (
   <dl className="grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-3 lg:grid-cols-5">

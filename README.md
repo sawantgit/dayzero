@@ -1,6 +1,12 @@
 # DayZero
 
-Live: https://dayzero-kohl.vercel.app and MCP at https://dayzero-kohl.vercel.app/mcp
+| | |
+| --- | --- |
+| **Try it now** | https://dayzero-kohl.vercel.app/demo opens a private, ready-made café launch. One click, no account. It deletes itself after 24 hours. |
+| **Live site** | https://dayzero-kohl.vercel.app |
+| **MCP address for Claude** | https://dayzero-kohl.vercel.app/mcp |
+
+To test with Claude, open the demo first and then add the MCP address in the same browser, so Claude works in that demo.
 
 **Every beginning, figured out.** DayZero turns "I want to open a café" into an ordered launch plan with tasks, dependencies, a budget and documents, counted down to Day 0.
 
@@ -25,7 +31,7 @@ One deployable app, one database. The web API and the MCP tools call the same fu
 | --- | --- |
 | Understands the goal, decides the phases, writes tasks and documents, estimates costs | Stores, validates, checks permissions, does date and budget arithmetic, prevents dependency loops, tracks progress, shares |
 
-DayZero never calls Claude or any other model. `npm run check:no-ai` fails if an AI provider, SDK, endpoint or key name appears in the code or the installed packages, or if server code makes an outbound HTTP call other than the one in `lib/email-code.ts`, which sends and checks the owner's sign-in code for the admin page.
+DayZero never calls Claude or any other model. `npm run check:no-ai` fails if an AI provider, SDK, endpoint or key name appears in the code or the installed packages, or if server code makes an outbound HTTP call other than the one in `lib/email-code.ts`, which sends and checks the emailed codes for password resets and admin sign-in.
 
 ## MCP server
 
@@ -80,7 +86,7 @@ npm run check:no-ai
 BASE_URL=http://localhost:3000 npm run test:e2e   # whole journey in a real browser with the official MCP client
 ```
 
-The end-to-end test also runs against a live deployment. It creates two throwaway accounts there.
+The end-to-end test also runs against a live deployment. It creates two throwaway accounts and a few demos there. The admin pages list them as Test and Demo.
 
 ## Rules worth knowing
 
@@ -92,13 +98,15 @@ The end-to-end test also runs against a live deployment. It creates two throwawa
 
 - Every read and write goes through an ownership check in `lib/services/core.ts`. Another person's record is reported as not found. Composite foreign keys stop records from crossing journeys.
 - Passwords use scrypt. Session, OAuth and access tokens are stored only as hashes. Share link tokens are stored readable so the owner can copy the link again; they are 256-bit random and stop working when turned off.
+- A password reset uses a 6-digit code sent by email. The reply is the same whether or not the address has an account, attempts are limited, and a reset ends every other browser login.
 - File types are read from the file's bytes. Files are served only to their owner.
 - Share links are built from an explicit list of public fields. Notes, people, vendors, documents and activity are never included.
 
 ## Known limits
 
 - Files are kept in PostgreSQL, up to 4 MB each and 100 MB per workspace. Move them to object storage before heavy use.
-- No email yet, so no password reset or email verification.
+- Emailed codes come from Neon's shared sender, which is rate limited. Set your own SMTP sender in the Neon console before heavy use.
+- Email addresses are not verified at sign-up. A password reset proves the address.
 - Pricing on the landing page is a proposal. No plan limits are enforced and no payments are taken.
 - One owner per journey. Others get read-only links; there are no editing collaborators.
 
@@ -106,9 +114,9 @@ The end-to-end test also runs against a live deployment. It creates two throwawa
 
 Colours, type and dark theme are tokens in `app/globals.css`; shared controls are in `components/ui.tsx`. Theme, row density, collapsed sidebar, checklist view and Focus Mode are remembered per browser in `localStorage` and applied before the first paint (`lib/prefs.ts`). A milestone is a finished phase (`lib/domain/milestones.ts`), so nothing extra is stored for the timeline.
 
-## Admin page
+## Admin pages
 
-The owner uses the normal dashboard with an extra Admin section: who is on the site now, customers, logins and sign-ups, and performance. They enter their email at `/admin`, receive a 6-digit code, and are signed in to their own DayZero account with admin access for 12 hours. A normal login never grants admin access, and nobody can register the owner's address with a password. Admin pages show names, emails, dates and counts, never what is in a plan or a document. From a customer's page the owner can sign them out, pause or restore the account, or delete it.
+The owner uses the normal dashboard with an extra Admin section: who is on the site now, every account (customers, demos and test accounts), logins, and performance. They enter their email at `/admin`, receive a 6-digit code, and are signed in to their own DayZero account with admin access for 12 hours. A normal login never grants admin access, and nobody can register the owner's address with a password. An account's page shows its logins with browser and town, visits, connected apps and the kinds of action taken, never what is in a plan or a document. From there the owner can sign the person out, pause or restore the account, or delete it. When a demo is deleted, a short record of it is kept for 90 days.
 
 It is closed until two environment variables are set:
 
@@ -117,4 +125,4 @@ It is closed until two environment variables are set:
 
 Codes are sent by Neon's shared sender. Neon recommends your own SMTP sender for reliable delivery; set one in the Neon console if codes arrive late.
 
-Open tabs report once a minute with a random ID and the section they are on. No IP address, device or full page address is stored with a visit. Visits, page load times and error counts are kept for 30 days and logins for 90.
+Open tabs report once a minute with a random ID and the section they are on. No IP address, device or full page address is stored with a visit. A login stores the browser, such as "Chrome on Android", and the town Vercel reports, but not the IP address. Visits, page load times and error counts are kept for 30 days and logins for 90.

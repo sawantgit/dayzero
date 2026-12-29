@@ -1,7 +1,6 @@
 import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { many, pool, tx } from "../lib/db";
-import { ensureEvaluator } from "../lib/demo";
 
 const dir = path.join(import.meta.dirname, "../migrations");
 await tx(async (db) => {
@@ -15,6 +14,4 @@ await tx(async (db) => {
     console.log("applied", f);
   }
 });
-const { DEMO_EMAIL, DEMO_PASSWORD } = process.env;
-if (DEMO_EMAIL && DEMO_PASSWORD) console.log((await ensureEvaluator(DEMO_EMAIL, DEMO_PASSWORD)) ? "created the evaluator account" : "evaluator account already exists");
 await pool().end();

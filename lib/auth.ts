@@ -5,6 +5,7 @@ import { many, one, tx, type Db } from "./db";
 import { AppError } from "./errors";
 import { hashPassword, randomToken, sha256, verifyPassword } from "./crypto";
 import { todayIn } from "./domain/dates";
+import { deviceName, placeName } from "./domain/device";
 
 export const SESSION_COOKIE = "dz_session";
 const SESSION_DAYS = 30;
@@ -45,15 +46,18 @@ export async function authenticate(email: string, password: string): Promise<str
   return u.id;
 }
 
-async function recordLogin(userId: string, kind: "signup" | "login" | "demo") {
+export type LoginKind = "signup" | "login" | "demo" | "reset";
+async function recordLogin(userId: string, kind: LoginKind, req?: Request) {
+  const h = req?.headers;
   // Kept for 90 days, as the privacy page says.
-  await many(`WITH old AS (DELETE FROM logins WHERE created_at < now() - interval '90 days') INSERT INTO logins (user_id, kind) VALUES ($1, $2)`, [userId, kind]);
+  await many(`WITH old AS (DELETE FROM logins WHERE created_at < now() - interval '90 days') INSERT INTO logins (user_id, kind, device, place) VALUES ($1, $2, $3, $4)`,
+    [userId, kind, deviceName(h?.get("user-agent") ?? null), placeName(h?.get("x-vercel-ip-city") ?? null, h?.get("x-vercel-ip-country") ?? null)]);
 }
 /** `kind` is what the login history shows; leave it out when the person was already signed in. */
-export async function startSession(userId: string, kind?: "signup" | "login" | "demo") {
+export async function startSession(userId: string, kind?: LoginKind, req?: Request) {
   const token = randomToken();
   await many(`INSERT INTO sessions (token_hash, user_id, expires_at) VALUES ($1, $2, now() + $3 * interval '1 day')`, [sha256(token), userId, SESSION_DAYS]);
-  if (kind) await recordLogin(userId, kind).catch((e) => console.error("login history not saved", e)); // never blocks a login
+  if (kind) await recordLogin(userId, kind, req).catch((e) => console.error("login history not saved", e)); // never blocks a login
   (await cookies()).set(SESSION_COOKIE, token, {
     httpOnly: true, sameSite: "lax", path: "/", maxAge: SESSION_DAYS * 86400,
     secure: process.env.NODE_ENV === "production" && process.env.INSECURE_COOKIES !== "1",

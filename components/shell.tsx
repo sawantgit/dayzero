@@ -16,7 +16,7 @@ const NAV = [
   ["/overview", "Overview", Gauge], ["/journeys", "My journeys", Route], ["/templates", "Templates", LayoutTemplate],
   ["/shared", "Shared with me", Users], ["/documents", "Documents", FileText], ["/settings", "Settings", Settings],
 ] as const;
-const ADMIN = [["/admin", "Live now", Activity], ["/admin/customers", "Customers", Contact], ["/admin/logins", "Logins and sign-ups", LogIn], ["/admin/performance", "Performance", ChartColumn]] as const;
+const ADMIN = [["/admin", "Live now", Activity], ["/admin/accounts", "Accounts", Contact], ["/admin/logins", "Logins and sign-ups", LogIn], ["/admin/performance", "Performance", ChartColumn]] as const;
 const TITLES: Record<string, string> = { ...Object.fromEntries([...NAV, ...ADMIN].map(([h, l]) => [h, l])), "/journeys/new": "New journey" };
 const isOn = (path: string, href: string) => path === href || (href !== "/admin" && path.startsWith(`${href}/`));
 const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join("");

@@ -1,7 +1,8 @@
 import { randomToken } from "./crypto";
 import { ctxFor, createUser, userById, type Ctx } from "./auth";
-import { many, one } from "./db";
-import { addDays, todayIn } from "./domain/dates";
+import { CHANGES, COUNTS, LAST_SEEN, USES_CLAUDE } from "./account-sql";
+import { many } from "./db";
+import { addDays } from "./domain/dates";
 import { addBudgetItem } from "./services/budget";
 import { addDocument } from "./services/documents";
 import { createJourney, getJourney } from "./services/journeys";
@@ -59,20 +60,20 @@ export async function seedDemo(ctx: Ctx) {
   return journey.id;
 }
 
+/** Deletes demos that are over, after noting for the admin pages when they ran and how much was done in them. */
+export async function clearDemos() {
+  await many(`DELETE FROM ended_demos WHERE opened_at < now() - interval '90 days'`);
+  await many(`INSERT INTO ended_demos (id, opened_at, last_seen, device, place, changes, tasks, tasks_done, documents, claude)
+    SELECT u.id, u.created_at, ${LAST_SEEN}, l.device, l.place, ${CHANGES}, c.tasks, c.tasks_done, c.documents, ${USES_CLAUDE}
+    FROM users u LEFT JOIN LATERAL (SELECT device, place FROM logins WHERE user_id = u.id ORDER BY created_at LIMIT 1) l ON true, ${COUNTS} c
+    WHERE u.sandbox_expires_at < now() ON CONFLICT DO NOTHING`);
+  await many(`DELETE FROM users WHERE sandbox_expires_at < now() AND id IN (SELECT id FROM ended_demos)`);
+}
+
 /** A private copy of the demo that deletes itself, so visitors never see each other's changes. */
 export async function createSandbox(timezone?: string) {
-  await many(`DELETE FROM users WHERE sandbox_expires_at < now()`);
+  await clearDemos();
   const userId = await createUser({ name: "Demo founder", email: `${randomToken("", 9).toLowerCase()}@sandbox.invalid`, password: randomToken(), timezone, sandboxHours: 24 });
   await seedDemo(ctxFor((await userById(userId))!));
   return userId;
-}
-
-/** The evaluator account, created once from environment variables. */
-export async function ensureEvaluator(email: string, password: string) {
-  if (await one(`SELECT 1 FROM users WHERE lower(email) = lower($1)`, [email])) return false;
-  const id = await createUser({ name: "Evaluator", email: email.toLowerCase(), password });
-  await many(`UPDATE users SET onboarded_at = now() WHERE id = $1`, [id]);
-  const u = (await userById(id))!;
-  await seedDemo({ ...ctxFor(u), today: todayIn(u.timezone) });
-  return true;
 }

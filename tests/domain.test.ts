@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { addDays, dayLabel, daysBetween, isIsoDate, todayIn } from "@/lib/domain/dates";
+import { deviceName, placeName } from "@/lib/domain/device";
 import { findCycle, layers, taskState } from "@/lib/domain/graph";
 import { focusQueue, milestones } from "@/lib/domain/milestones";
 import { budgetByCategory, budgetSummary, progressSummary } from "@/lib/domain/metrics";
@@ -13,6 +14,10 @@ describe("dates", () => {
   it("counts across year ends", () => { expect(addDays("2026-12-31", 1)).toBe("2027-01-01"); expect(daysBetween("2026-12-29", "2027-01-15")).toBe(17); });
   it("labels days from launch", () => { expect(dayLabel("2027-01-01", "2027-01-11")).toBe("Day −10"); expect(dayLabel("2027-01-11", "2027-01-11")).toBe("Day 0"); });
   it("uses the person's time zone", () => { const t = new Date("2026-12-29T20:00:00Z"); expect(todayIn("Asia/Kolkata", t)).toBe("2026-12-30"); expect(todayIn("America/New_York", t)).toBe("2026-12-29"); });
+});
+describe("where a login came from", () => {
+  it.each([["Mozilla/5.0 (iPhone; CPU iPhone OS 19_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/19.1 Mobile/15E148 Safari/604.1", "Safari on iPhone"], ["Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36 Edg/143.0.0.0", "Edge on Windows"], ["Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:145.0) Gecko/20100101 Firefox/145.0", "Firefox on Mac"], ["node", "Another app"], [null, null]])("names %j", (ua, name) => expect(deviceName(ua)).toBe(name));
+  it("names the town and country, and copes with nonsense", () => { expect(placeName("New%20Delhi", "IN")).toBe("New Delhi, India"); expect(placeName(null, "IN")).toBe("India"); expect(placeName("%E0%A4%A", "<b>")).toBeNull(); expect(placeName(null, null)).toBeNull(); });
 });
 describe("dependencies", () => {
   const edges = [e("bank", "register"), e("payments", "bank")];

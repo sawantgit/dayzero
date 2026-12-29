@@ -72,5 +72,6 @@ const timezone = z.string().max(64).refine((tz) => { try { new Intl.DateTimeForm
 export const register = z.object({ name: text(80).min(1, "Enter your name"), email, password, timezone: timezone.optional() });
 export const login = z.object({ email, password: z.string().max(200) });
 export const profile = z.strictObject({ name: text(80).min(1), timezone, workspace_name: text(80).min(1), onboarded: z.literal(true) }).partial();
+export const passwordReset = z.object({ email, password, code: z.string().transform((s) => s.replace(/\s/g, "")).pipe(z.string().regex(/^\d{6}$/, "Enter the 6 digits from the email")) });
 export const passwordChange = z.object({ current_password: z.string().max(200), new_password: password });
 export const pulse = z.strictObject({ id, page: z.enum(PAGES), load_ms: z.int().min(1).max(120_000).optional() });

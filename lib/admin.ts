@@ -2,7 +2,8 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { NextResponse, type NextRequest } from "next/server";
 import { cache } from "react";
-import { createUser, currentUser, type User } from "./auth";
+import { CHANGES, COUNTS, DID, LAST_SEEN, USES_CLAUDE } from "./account-sql";
+import { createUser, currentUser, type LoginKind, type User } from "./auth";
 import { randomToken, sha256 } from "./crypto";
 import { many, one } from "./db";
 import { AppError, notFound } from "./errors";
@@ -64,22 +65,28 @@ export async function adminForm(req: NextRequest, back: string, run: (form: Form
   return res;
 }
 
-// ---- What the pages show. Names, emails, dates and counts only: never what is in a plan or a document. ----
+// ---- What the pages show. Who, when, where from and how much: never what is in a plan or a document. ----
 
 /** The automated live check signs up as @test.example and reports one visit under this id. */
 export const TEST_VISIT = "00000000-0000-4000-8000-000000000e2e";
+/** Every account is listed. Totals and charts count customers only, so demos and tests don't inflate them. */
+const TYPE = `CASE WHEN u.sandbox_expires_at IS NOT NULL THEN 'demo' WHEN u.email LIKE '%@test.example' THEN 'test' ELSE 'customer' END`;
 const REAL = `u.sandbox_expires_at IS NULL AND u.email NOT LIKE '%@test.example'`;
+/** Demos have no name or email of their own, so they go by the start of their id. */
+const NAME = `CASE WHEN u.sandbox_expires_at IS NOT NULL THEN 'Demo ' || left(u.id::text, 6) ELSE u.name END`;
+const EMAIL = `CASE WHEN u.sandbox_expires_at IS NULL THEN u.email END`;
 const TODAY = `date_trunc('day', now(), 'Asia/Kolkata')`;
 const VISIT = `id <> '${TEST_VISIT}'`;
 
-export type Live = { id: string; page: string; started_at: Date; name: string | null; email: string | null; customer_id: string | null; demo: boolean };
-export type Login = { id: number; kind: "signup" | "login" | "demo"; created_at: Date; name: string | null; email: string | null; customer_id: string | null };
-export type Customer = { id: string; name: string; email: string; created_at: Date; suspended_at: Date | null; last_seen: Date | null; journeys: number; claude: boolean };
+export type AccountType = "customer" | "demo" | "test";
+export type Live = { id: string; page: string; started_at: Date; name: string | null; email: string | null; account_id: string | null; type: AccountType | null };
+export type Login = { id: number; kind: LoginKind; created_at: Date; device: string | null; place: string | null; name: string | null; email: string | null; account_id: string | null; type: AccountType | null };
+export type Account = { id: string; type: AccountType; name: string; email: string | null; created_at: Date; expires_at: Date | null; suspended_at: Date | null; last_seen: Date | null; journeys: number; changes: number; claude: boolean; device: string | null; place: string | null };
 
 /** Open tabs report every 60 seconds, so anything quiet for 150 has gone. */
 export const liveNow = () => many<Live>(
-  `SELECT v.id, v.page, v.started_at, r.name, r.email, r.id AS customer_id, u.sandbox_expires_at IS NOT NULL AS demo
-   FROM visits v LEFT JOIN users u ON u.id = v.user_id LEFT JOIN users r ON r.id = u.id AND r.sandbox_expires_at IS NULL
+  `SELECT v.id, v.page, v.started_at, ${NAME} AS name, ${EMAIL} AS email, u.id AS account_id, CASE WHEN u.id IS NOT NULL THEN ${TYPE} END AS type
+   FROM visits v LEFT JOIN users u ON u.id = v.user_id
    WHERE v.last_seen_at > now() - interval '150 seconds' AND v.${VISIT} ORDER BY v.started_at DESC LIMIT 100`);
 
 export type Totals = { customers: number; new_week: number; logins_today: number; demos_today: number; visits_today: number };
@@ -90,38 +97,53 @@ export const totals = async () => (await one<Totals>(
      (SELECT count(*) FROM logins l WHERE l.kind = 'demo' AND l.created_at >= ${TODAY}) AS demos_today,
      (SELECT count(*) FROM visits WHERE started_at >= ${TODAY} AND ${VISIT}) AS visits_today`))!;
 
-export const recentLogins = (limit: number, by: { kind?: Login["kind"]; userId?: string } = {}) => many<Login>(
-  `SELECT l.id, l.kind, l.created_at, CASE WHEN l.kind <> 'demo' THEN u.name END AS name, CASE WHEN l.kind <> 'demo' THEN u.email END AS email, CASE WHEN l.kind <> 'demo' THEN u.id END AS customer_id
+export const recentLogins = (limit: number, by: { kind?: LoginKind; userId?: string } = {}) => many<Login>(
+  `SELECT l.id, l.kind, l.created_at, l.device, l.place, ${NAME} AS name, ${EMAIL} AS email, u.id AS account_id, CASE WHEN u.id IS NOT NULL THEN ${TYPE} END AS type
    FROM logins l LEFT JOIN users u ON u.id = l.user_id
-   WHERE (u.id IS NULL OR u.email NOT LIKE '%@test.example') AND ($2::text IS NULL OR l.kind = $2) AND ($3::uuid IS NULL OR l.user_id = $3)
-   ORDER BY l.created_at DESC LIMIT $1`, [limit, by.kind ?? null, by.userId ?? null]);
+   WHERE ($2::text IS NULL OR l.kind = $2) AND ($3::uuid IS NULL OR l.user_id = $3)
+   ORDER BY l.created_at DESC, l.id DESC LIMIT $1`, [limit, by.kind ?? null, by.userId ?? null]);
 
-const CUSTOMER = `u.id, u.name, u.email, u.created_at, u.suspended_at,
-  greatest((SELECT max(last_seen_at) FROM visits WHERE user_id = u.id), (SELECT max(created_at) FROM logins WHERE user_id = u.id), (SELECT max(created_at) FROM sessions WHERE user_id = u.id)) AS last_seen,
-  (SELECT count(*) FROM journeys j JOIN workspaces w ON w.id = j.workspace_id WHERE w.owner_id = u.id) AS journeys,
-  EXISTS (SELECT 1 FROM oauth_tokens WHERE user_id = u.id AND kind = 'refresh' AND revoked_at IS NULL AND expires_at > now()) OR EXISTS (SELECT 1 FROM api_tokens WHERE user_id = u.id) AS claude`;
+const ACCOUNT = `u.id, ${TYPE} AS type, ${NAME} AS name, ${EMAIL} AS email, u.created_at, u.sandbox_expires_at AS expires_at, u.suspended_at, ${LAST_SEEN} AS last_seen, ${CHANGES} AS changes, ${USES_CLAUDE} AS claude, g.device, g.place,
+  (SELECT count(*) FROM journeys j JOIN workspaces w ON w.id = j.workspace_id WHERE w.owner_id = u.id) AS journeys`;
+const LAST_LOGIN = `LEFT JOIN LATERAL (SELECT device, place FROM logins WHERE user_id = u.id ORDER BY created_at DESC LIMIT 1) g ON true`;
 
-export const customers = (search: string, limit: number) => many<Customer>(
-  `SELECT ${CUSTOMER} FROM users u WHERE ${REAL} AND ($1 = '' OR strpos(lower(u.name), $1) > 0 OR strpos(lower(u.email), $1) > 0) ORDER BY u.created_at DESC LIMIT $2`, [search.trim().toLowerCase(), limit]);
+export const accounts = (search: string, limit: number, type?: AccountType) => many<Account>(
+  `SELECT ${ACCOUNT} FROM users u ${LAST_LOGIN}
+   WHERE ($3::text IS NULL OR ${TYPE} = $3) AND ($1 = '' OR strpos(lower(${NAME}), $1) > 0 OR strpos(lower(coalesce(${EMAIL}, '')), $1) > 0)
+   ORDER BY u.created_at DESC LIMIT $2`, [search.trim().toLowerCase(), limit, type ?? null]);
+export const accountCounts = async () => (await one<Record<AccountType, number>>(
+  `SELECT count(*) FILTER (WHERE t = 'customer') AS customer, count(*) FILTER (WHERE t = 'demo') AS demo, count(*) FILTER (WHERE t = 'test') AS test FROM (SELECT ${TYPE} AS t FROM users u) x`))!;
 
-export type CustomerDetail = Customer & { timezone: string; tasks: number; tasks_done: number; documents: number; document_bytes: number; share_links: number };
-export const customer = (id: string) => one<CustomerDetail>(
-  `SELECT ${CUSTOMER}, u.timezone, c.* FROM users u, LATERAL (
-     SELECT (SELECT count(*) FROM tasks t WHERE t.journey_id = ANY (js)) AS tasks, (SELECT count(*) FROM tasks t WHERE t.journey_id = ANY (js) AND t.status = 'completed') AS tasks_done,
-       (SELECT count(*) FROM documents d WHERE d.journey_id = ANY (js)) AS documents, (SELECT coalesce(sum(d.size_bytes), 0) FROM documents d WHERE d.journey_id = ANY (js)) AS document_bytes,
-       (SELECT count(*) FROM share_links s WHERE s.journey_id = ANY (js) AND s.revoked_at IS NULL) AS share_links
-     FROM (SELECT ARRAY(SELECT j.id FROM journeys j JOIN workspaces w ON w.id = j.workspace_id WHERE w.owner_id = u.id) AS js) x) c
-   WHERE u.id = $1 AND ${REAL}`, [id]);
+export type EndedDemo = { id: string; name: string; opened_at: Date; last_seen: Date | null; device: string | null; place: string | null; changes: number; tasks: number; tasks_done: number; documents: number; claude: boolean };
+export const endedDemos = (limit: number) => many<EndedDemo>(`SELECT *, 'Demo ' || left(id::text, 6) AS name FROM ended_demos ORDER BY opened_at DESC LIMIT $1`, [limit]);
+
+export type AccountDetail = Account & { timezone: string; browsers: number; tasks: number; tasks_done: number; documents: number; document_bytes: number; share_links: number };
+export const accountById = (id: string) => one<AccountDetail>(
+  `SELECT ${ACCOUNT}, u.timezone, (SELECT count(*) FROM sessions s WHERE s.user_id = u.id AND s.expires_at > now()) AS browsers, c.* FROM users u ${LAST_LOGIN}, ${COUNTS} c WHERE u.id = $1`, [id]);
+
+export type Visit = { id: string; page: string; started_at: Date; last_seen_at: Date; load_ms: number | null };
+export type Action = { id: number; kind: string; source: string; created_at: Date };
+/** What someone did, as kinds of action. The wording, which can name their tasks, stays in their own workspace. */
+export async function accountHistory(id: string) {
+  const [logins, visits, actions, apps] = await Promise.all([
+    recentLogins(50, { userId: id }),
+    many<Visit>(`SELECT id, page, started_at, last_seen_at, load_ms FROM visits WHERE user_id = $1 AND ${VISIT} ORDER BY started_at DESC LIMIT 50`, [id]),
+    many<Action>(`SELECT a.id, a.kind, a.source, a.created_at FROM activity_events a JOIN users u ON u.id = $1 WHERE ${DID} ORDER BY a.id DESC LIMIT 100`, [id]),
+    many<{ name: string; since: Date }>(`SELECT c.name, min(t.created_at) AS since FROM oauth_tokens t JOIN oauth_clients c ON c.id = t.client_id WHERE t.user_id = $1 AND t.kind = 'refresh' AND t.revoked_at IS NULL AND t.expires_at > now() GROUP BY c.id, c.name
+      UNION ALL SELECT 'Access token', created_at FROM api_tokens WHERE user_id = $1 ORDER BY since DESC`, [id]),
+  ]);
+  return { logins, visits, actions, apps };
+}
 
 // ---- Account controls ----
 
 async function changeable(id: string) {
-  const u = await customer(id);
-  if (!u) throw notFound("Customer");
+  const u = await one<{ email: string; demo: boolean }>(`SELECT email, sandbox_expires_at IS NOT NULL AS demo FROM users WHERE id = $1`, [id]);
+  if (!u) throw notFound("Account");
   if (u.email.toLowerCase() === adminConfig()?.email) throw new AppError("forbidden", "This is your own account.");
   return u;
 }
-export async function signOutCustomer(id: string) {
+export async function signOutAccount(id: string) {
   await changeable(id);
   await many(`DELETE FROM sessions WHERE user_id = $1`, [id]);
 }
@@ -131,10 +153,13 @@ export async function setSuspended(id: string, on: boolean) {
   await many(`UPDATE users SET suspended_at = CASE WHEN $2 THEN coalesce(suspended_at, now()) END WHERE id = $1`, [id, on]);
   if (on) await many(`DELETE FROM sessions WHERE user_id = $1`, [id]);
 }
-export async function deleteCustomer(id: string, typedEmail: string) {
+/** `typed` is what the owner typed to confirm: the email. A demo has none, so it goes without. */
+export async function deleteAccount(id: string, typed?: string) {
   const u = await changeable(id);
-  if (typedEmail !== u.email.toLowerCase()) throw new AppError("invalid_input", "That doesn't match the customer's email, so nothing was deleted.");
+  if (!u.demo && typed !== u.email.toLowerCase()) throw new AppError("invalid_input", "That doesn't match the account's email, so nothing was deleted.");
   await many(`DELETE FROM users WHERE id = $1`, [id]);
+  // The address Neon Auth kept if they ever reset their password. Absent where Neon Auth isn't installed.
+  if (!u.demo) await many(`DELETE FROM neon_auth."user" WHERE lower(email) = $1`, [u.email.toLowerCase()]).catch(() => {});
 }
 
 // ---- Performance ----

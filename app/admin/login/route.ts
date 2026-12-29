@@ -15,6 +15,6 @@ export const POST = (req: NextRequest) => adminForm(req, "/admin/sign-in?step=co
   const token = randomToken();
   await many(`WITH old AS (DELETE FROM admin_sessions WHERE expires_at < now()) INSERT INTO admin_sessions (token_hash, expires_at) VALUES ($1, now() + $2 * interval '1 hour')`, [sha256(token), ADMIN_HOURS]);
   cookies.set(ADMIN_COOKIE, token, { httpOnly: true, sameSite: "lax", path: "/", maxAge: ADMIN_HOURS * 3600, secure: process.env.NODE_ENV === "production" && process.env.INSECURE_COOKIES !== "1" });
-  await startSession(await ownerAccount(email), "login"); // the same code opens the owner's own workspace
+  await startSession(await ownerAccount(email), "login", req); // the same code opens the owner's own workspace
   return "/admin";
 });

@@ -10,12 +10,10 @@ The web app, the API and the MCP server are one Next.js app, so there is one dep
 
    | Name | Value |
    | --- | --- |
-   | `DEMO_EMAIL` | Email for the evaluator account |
-   | `DEMO_PASSWORD` | A strong password for it |
    | `CONTACT_EMAIL` | Optional, shown in the footer |
    | `APP_URL` | Only for a custom domain, for example `https://dayzero.example` |
 
-4. Deploy. The build applies the migrations and creates the evaluator account once.
+4. Deploy. The build applies the migrations. The demo needs no setup: anyone can open one at `/demo`.
 5. Check that production is public: **Settings, Deployment Protection** must not require a Vercel login on the production address, or Claude can't reach it.
 
 Use a separate database for preview deployments, because every build runs migrations.
@@ -32,6 +30,6 @@ BASE_URL=https://<your-app> npm run test:e2e
 
 Any host that runs Node 20.9+ works: `npm install`, `npm run build`, `npm start`, with `DATABASE_URL` and `APP_URL` set and HTTPS in front. The proxy must set `X-Forwarded-For` itself, because sign-in limits rely on it.
 
-## Changing the evaluator password
+## Password reset emails
 
-The account is created only once. Log in as the evaluator and change it in Settings.
+These need `NEON_AUTH_BASE_URL`, which Neon's integration sets when Neon Auth is on. Add the site's address to Neon Auth's trusted domains. Without it, the reset page says the site can't send emails.

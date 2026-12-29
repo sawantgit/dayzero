@@ -1,5 +1,6 @@
+import { after } from "next/server";
 import { ZodError, type z } from "zod";
-import { adminConfig, deleteCustomer, endAdmin, isAdmin, setSuspended, signOutCustomer } from "./admin";
+import { adminConfig, deleteAccount, endAdmin, isAdmin, setSuspended, signOutAccount } from "./admin";
 import * as A from "./auth";
 import { many, one, tx } from "./db";
 import { AppError } from "./errors";
@@ -7,6 +8,7 @@ import * as S from "./schemas";
 import { hashPassword, verifyPassword } from "./crypto";
 import { createSandbox } from "./demo";
 import { checkAuthorize, createApiToken, deleteApiToken, disconnect, issueCode } from "./oauth";
+import { resetPassword, sendResetCode } from "./password-reset";
 import { recordProblem } from "./problems";
 import { addBudgetItem, deleteBudgetItem, updateBudgetItem } from "./services/budget";
 import { MAX_FILE_BYTES, addDocument, deleteDocument, readDocument, updateDocument } from "./services/documents";
@@ -39,18 +41,33 @@ const ROUTES: Route[] = [
     const input = await body(S.register);
     // The owner's address is proved with an emailed code, so nobody can claim it with a password first.
     if (input.email === adminConfig()?.email) throw new AppError("conflict", "An account with this email already exists. Log in instead.");
-    await A.startSession(await A.createUser(input), "signup");
+    await A.startSession(await A.createUser(input), "signup", req);
   }),
   pub("POST", "auth/login", async ({ req, body }) => {
     const { email, password } = await body(S.login);
     await A.rateLimit(`login-ip:${A.clientIp(req)}`, 60, 900);
     await A.rateLimit(`login:${A.clientIp(req)}:${email}`, 10, 900);
-    await A.startSession(await A.authenticate(email, password), "login");
+    await A.startSession(await A.authenticate(email, password), "login", req);
   }),
   pub("POST", "auth/logout", async () => { await endAdmin(); await A.endSession(); }),
   pub("POST", "auth/demo", async ({ req }) => {
-    await A.rateLimit(`demo:${A.clientIp(req)}`, 10, 3600);
-    await A.startSession(await createSandbox(), "demo");
+    await A.rateLimit(`demo:${A.clientIp(req)}`, 30, 3600); // a class or an office can share one address
+    await endAdmin();
+    await A.startSession(await createSandbox(), "demo", req);
+  }),
+  pub("POST", "auth/forgot", async ({ req, body }) => {
+    const { email } = await body(S.login.pick({ email: true })), origin = appUrl(req);
+    await A.rateLimit(`forgot:${A.clientIp(req)}`, 5, 900);
+    await A.rateLimit(`forgot-to:${email}`, 3, 900);
+    await A.rateLimit("forgot:all", 60, 3600); // the email sender is shared and has a limit
+    // After the reply, so its timing does not reveal whether the address has an account.
+    after(() => sendResetCode(email, origin).catch(async (e) => { console.error("password reset email failed", e); await recordProblem("Password reset email"); }));
+  }),
+  pub("POST", "auth/reset", async ({ req, body }) => {
+    const input = await body(S.passwordReset);
+    await A.rateLimit(`reset:${A.clientIp(req)}`, 15, 900);
+    await A.rateLimit(`reset-for:${input.email}`, 10, 900);
+    await A.startSession(await resetPassword(input, appUrl(req)), "reset", req);
   }),
   pub("POST", "pulse", async ({ req, body }) => {
     await A.recordVisit(req, await body(S.pulse));
@@ -88,10 +105,10 @@ const ROUTES: Route[] = [
   }),
 
   // Admin
-  admin("POST", "admin/customers/:id/sign-out", ({ id }) => signOutCustomer(S.id.parse(id))),
-  admin("POST", "admin/customers/:id/pause", ({ id }) => setSuspended(S.id.parse(id), true)),
-  admin("POST", "admin/customers/:id/restore", ({ id }) => setSuspended(S.id.parse(id), false)),
-  admin("DELETE", "admin/customers/:id", async ({ id, body }) => deleteCustomer(S.id.parse(id), (await body(S.login.pick({ email: true }))).email)),
+  admin("POST", "admin/accounts/:id/sign-out", ({ id }) => signOutAccount(S.id.parse(id))),
+  admin("POST", "admin/accounts/:id/pause", ({ id }) => setSuspended(S.id.parse(id), true)),
+  admin("POST", "admin/accounts/:id/restore", ({ id }) => setSuspended(S.id.parse(id), false)),
+  admin("DELETE", "admin/accounts/:id", async ({ id, body }) => deleteAccount(S.id.parse(id), (await body(S.login.pick({ email: true }).partial())).email)),
 
   // Journeys
   route("GET", "workspace", ({ ctx }) => workspaceIndex(ctx)),

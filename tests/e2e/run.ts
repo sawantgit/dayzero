@@ -37,8 +37,8 @@ try {
   await step("admin page is closed to visitors", async () => {
     await page.goto(`${BASE}/admin`); await page.getByRole("heading", { name: "Admin" }).waitFor();
     assert.equal(await page.getByText("live now").count(), 0);
-    for (const p of ["customers", "logins", "performance", `customers/${crypto.randomUUID()}`]) { await page.goto(`${BASE}/admin/${p}`); await page.waitForURL("**/admin/sign-in"); }
-    assert.equal((await context.request.delete(`${BASE}/api/admin/customers/${crypto.randomUUID()}`, { data: { email } })).status(), 401);
+    for (const p of ["accounts", "logins", "performance", `accounts/${crypto.randomUUID()}`]) { await page.goto(`${BASE}/admin/${p}`); await page.waitForURL("**/admin/sign-in"); }
+    assert.equal((await context.request.delete(`${BASE}/api/admin/accounts/${crypto.randomUUID()}`, { data: { email } })).status(), 401);
     assert.equal((await context.request.post(`${BASE}/api/pulse`, { data: { id: "00000000-0000-4000-8000-000000000e2e", page: "Home", load_ms: 500 } })).status(), 204); // left out of the owner's numbers
     // Only with ADMIN_CODE_TO set does this send a real email; otherwise nobody is contacted.
     await page.getByLabel("Email").fill(process.env.ADMIN_CODE_TO || "nobody@test.example"); await page.getByRole("button", { name: "Email me a code" }).click();
@@ -55,7 +55,19 @@ try {
     await page.goto(`${BASE}/overview`); await page.waitForURL("**/login");
     await page.getByLabel("Email").fill(email); await page.getByLabel("Password").fill("wrong-password"); await page.getByRole("button", { name: "Log in" }).click(); await page.getByText("don't match an account").waitFor();
     await page.getByLabel("Password").fill(password); await page.getByRole("button", { name: "Log in" }).click(); await page.waitForURL("**/overview"); await page.reload(); await page.getByText(/Good (morning|afternoon|evening), Asha/).waitFor();
-    assert.equal(await page.getByRole("heading", { name: "Admin" }).count(), 0); await page.goto(`${BASE}/admin/customers`); await page.waitForURL("**/admin/sign-in"); await page.goto(`${BASE}/overview`);
+    assert.equal(await page.getByRole("heading", { name: "Admin" }).count(), 0); await page.goto(`${BASE}/admin/accounts`); await page.waitForURL("**/admin/sign-in"); await page.goto(`${BASE}/overview`);
+  });
+  await step("a forgotten password can be reset by email, without revealing who has an account", async () => {
+    // An address with no account, so nothing is sent to anyone.
+    const p = await (await browser.newContext()).newPage(); await p.goto(`${BASE}/login`); await p.getByRole("link", { name: "Forgot your password?" }).click(); await p.waitForURL("**/forgot");
+    await p.getByLabel("Email").fill("nobody@test.example"); await p.getByRole("button", { name: "Email me a code" }).click(); await p.getByText("a code is on its way").waitFor(); await shot("forgot", p);
+    await p.getByLabel("Code").fill("000000"); await p.getByLabel("New password").fill(password); await p.getByRole("button", { name: "Change password and log in" }).click();
+    await p.getByText(BASE.includes("//localhost") ? /wrong or has expired|Something went wrong/ : "wrong or has expired").waitFor(); await p.context().close();
+  });
+  await step("the demo opens in one click from the landing page and from its own link", async () => {
+    const c = await browser.newContext(), p = await c.newPage(); await p.goto(BASE); await p.getByRole("button", { name: "Try the live demo" }).click(); await p.waitForURL("**/overview"); await p.getByText("Filter & Fig, Indiranagar").first().waitFor(); await c.close();
+    const c2 = await browser.newContext(), q = await c2.newPage(); await q.goto(`${BASE}/demo`); await q.waitForURL("**/overview"); await q.getByText("Filter & Fig, Indiranagar").first().waitFor(); await c2.close();
+    await page.goto(`${BASE}/demo`); await page.getByRole("heading", { name: "Open the demo?" }).waitFor(); await page.getByRole("link", { name: "Stay in my workspace" }).click(); await page.waitForURL("**/overview"); // someone logged in is asked first
   });
   let manual = "";
   await step("create a journey without Claude", async () => {

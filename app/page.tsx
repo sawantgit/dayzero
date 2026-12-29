@@ -33,6 +33,7 @@ export default async function Home() {
             <h1 className="text-[clamp(3rem,6.6vw,5.1rem)] leading-[0.94] font-bold tracking-[-0.058em]">Every beginning, <span className="lg:block">figured out.</span></h1>
             <p className="mt-6 max-w-[44ch] text-lg leading-relaxed text-soft">Starting something new shouldn&apos;t feel complicated. Turn your ideas into structured journeys and move from the first thought to the first milestone.</p>
             <div className="mt-8 flex flex-wrap items-center gap-3">{start}<ButtonLink href="#how" className="!min-h-12 !px-6 !text-base">Explore how it works</ButtonLink></div>
+            {!user && <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2"><DemoButton>Try the live demo</DemoButton><p className="text-sm text-soft">One click. No account needed.</p></div>}
           </div>
           <HeroPreview plans={previewPlans()} today={today} />
         </section>

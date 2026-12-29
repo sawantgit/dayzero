@@ -17,6 +17,7 @@ const csp = [
 const config: NextConfig = {
   poweredByHeader: false,
   serverExternalPackages: ["pg"],
+  redirects: async () => [{ source: "/admin/customers/:path*", destination: "/admin/accounts/:path*", permanent: false }],
   async headers() {
     return [
       {
