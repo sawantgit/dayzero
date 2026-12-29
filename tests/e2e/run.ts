@@ -40,8 +40,8 @@ try {
     for (const p of ["accounts", "logins", "performance", `accounts/${crypto.randomUUID()}`]) { await page.goto(`${BASE}/admin/${p}`); await page.waitForURL("**/admin/sign-in"); }
     assert.equal((await context.request.delete(`${BASE}/api/admin/accounts/${crypto.randomUUID()}`, { data: { email } })).status(), 401);
     assert.equal((await context.request.post(`${BASE}/api/pulse`, { data: { id: "00000000-0000-4000-8000-000000000e2e", page: "Home", load_ms: 500 } })).status(), 204); // left out of the owner's numbers
-    // Only with ADMIN_CODE_TO set does this send a real email; otherwise nobody is contacted.
-    await page.getByLabel("Email").fill(process.env.ADMIN_CODE_TO || "nobody@test.example"); await page.getByRole("button", { name: "Email me a code" }).click();
+    // Not the owner's address, so nobody is contacted.
+    await page.getByLabel("Email").fill("nobody@test.example"); await page.getByRole("button", { name: "Email me a code" }).click();
     await page.getByLabel("Code").fill("000000"); await page.getByRole("button", { name: "Open the dashboard" }).click(); 
     await page.getByText(BASE.includes("//localhost") ? /wrong or has expired|Something went wrong/ : "wrong or has expired").waitFor(); // no code service in local runs
     await page.goto(`${BASE}/register`);
