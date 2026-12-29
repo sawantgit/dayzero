@@ -36,7 +36,12 @@ try {
   });
   await step("admin page is closed to visitors", async () => {
     await page.goto(`${BASE}/admin`); await page.getByRole("heading", { name: "Admin" }).waitFor();
-    assert.equal(await page.getByText("live now").count(), 0); await page.goto(`${BASE}/register`);
+    assert.equal(await page.getByText("live now").count(), 0);
+    // Only with ADMIN_CODE_TO set does this send a real email; otherwise nobody is contacted.
+    await page.getByLabel("Email").fill(process.env.ADMIN_CODE_TO || "nobody@test.example"); await page.getByRole("button", { name: "Email me a code" }).click();
+    await page.getByLabel("Code").fill("000000"); await page.getByRole("button", { name: "Open the dashboard" }).click(); 
+    await page.getByText(BASE.includes("//localhost") ? /wrong or has expired|Something went wrong/ : "wrong or has expired").waitFor(); // no code service in local runs
+    await page.goto(`${BASE}/register`);
   });
   await step("sign up", async () => {
     await page.getByLabel("Name").fill("Asha Rao"); await page.getByLabel("Email").fill(email); await page.getByLabel("Password").fill(password);
