@@ -93,7 +93,8 @@ export function useAction() {
       start(() => router.refresh());
       return true;
     } catch (e) {
-      toast(e instanceof Error ? e.message : "Something went wrong. Try again.", true);
+      // Backing out of a confirmation is a choice, not a failure.
+      toast(e instanceof Error ? e.message : "Something went wrong. Try again.", !(e instanceof ApiError && e.code === "cancelled"));
       return false;
     } finally { setBusy(false); }
   }, [router, toast]);
