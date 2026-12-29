@@ -12,7 +12,7 @@ To test with Claude, open the demo first and then add the MCP address in the sam
 
 It is a complete web app on its own. Connect Claude over MCP and Claude can build and update the same plans. **There is no AI inside DayZero**: Claude is the thinking layer, DayZero is the storage and execution layer.
 
-![A café launch in DayZero: the countdown to Day 0, the phases, what is overdue and the budget](docs/images/journey.png)
+![A café launch in DayZero: the countdown to Day 0, the finished phases, and what is overdue and next](docs/images/journey.png)
 
 ## What you can do
 
