@@ -12,6 +12,21 @@ To test with Claude, open the demo first and then add the MCP address in the sam
 
 It is a complete web app on its own. Connect Claude over MCP and Claude can build and update the same plans. **There is no AI inside DayZero**: Claude is the thinking layer, DayZero is the storage and execution layer.
 
+![A café launch in DayZero: the countdown to Day 0, the phases, what is overdue and the budget](docs/images/journey.png)
+
+## What you can do
+
+- **Start from a ready-made plan** for a café, clothing brand, digital agency, shop, consultancy or home business, or start empty. Deadlines are counted back from your launch date.
+- **Work in the right order.** Each task knows what it waits for, so you see what is ready now and what is blocked. A dependency map shows the whole chain.
+- **See the countdown.** A timeline shows every deadline up to Day 0, and which phases are done, under way or late.
+- **Track the budget**: estimated, spent, still to pay and remaining, by category.
+- **Keep the paperwork** next to the task that needs it, with drag-and-drop uploads.
+- **Share a read-only link** with a partner or a lender, and turn it off at any time.
+- **Focus on one task at a time**, search and run commands with Ctrl or Cmd + K, and use a light or dark theme on phone, tablet or desktop.
+- **Ask Claude to do it.** Describe the business in Claude and it builds the plan here. Changes appear in the open page within seconds.
+
+**Built with** Next.js 16, React 19, TypeScript, Tailwind CSS, PostgreSQL and the official MCP TypeScript SDK. Hosted on Vercel and Neon.
+
 ## How it fits together
 
 ```
