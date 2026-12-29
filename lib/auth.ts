@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
 import { many, one, tx, type Db } from "./db";
+import { recordLogin } from "./admin";
 import { AppError } from "./errors";
 import { hashPassword, randomToken, sha256, verifyPassword } from "./crypto";
 import { todayIn } from "./domain/dates";
@@ -44,9 +45,11 @@ export async function authenticate(email: string, password: string): Promise<str
   return u.id;
 }
 
-export async function startSession(userId: string) {
+/** `kind` is what the login history shows; leave it out when the person was already signed in. */
+export async function startSession(userId: string, kind?: "signup" | "login" | "demo") {
   const token = randomToken();
   await many(`INSERT INTO sessions (token_hash, user_id, expires_at) VALUES ($1, $2, now() + $3 * interval '1 day')`, [sha256(token), userId, SESSION_DAYS]);
+  if (kind) await recordLogin(userId, kind).catch((e) => console.error("login history not saved", e)); // never blocks a login
   (await cookies()).set(SESSION_COOKIE, token, {
     httpOnly: true, sameSite: "lax", path: "/", maxAge: SESSION_DAYS * 86400,
     secure: process.env.NODE_ENV === "production" && process.env.INSECURE_COOKIES !== "1",
@@ -66,6 +69,18 @@ export const currentUser = cache(async (): Promise<User | null> => {
 });
 export async function requirePageUser(): Promise<User> {
   return (await currentUser()) ?? redirect("/login");
+}
+
+/** An open tab saying it is still open. One update a minute; a new tab adds one row. */
+export async function recordVisit(req: Request, id: string, page: string) {
+  const token = (await cookies()).get(SESSION_COOKIE)?.value;
+  const args = [id, page, token ? sha256(token) : ""];
+  const WHO = `(SELECT user_id FROM sessions WHERE token_hash = $3 AND expires_at > now())`;
+  if (await one(`UPDATE visits SET last_seen_at = now(), page = $2, user_id = ${WHO} WHERE id = $1 RETURNING 1 AS ok`, args)) return;
+  await rateLimit(`visit:${clientIp(req)}`, 200, 3600);
+  await many(`DELETE FROM rate_limits WHERE resets_at < now() - interval '1 day'`); // IP addresses do not linger
+  await many(`WITH old AS (DELETE FROM visits WHERE last_seen_at < now() - interval '30 days')
+    INSERT INTO visits (id, page, user_id) VALUES ($1, $2, ${WHO}) ON CONFLICT DO NOTHING`, args);
 }
 
 /** Only same-site paths may be used as a post-login destination. */

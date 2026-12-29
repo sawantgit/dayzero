@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { Feedback } from "@/components/feedback";
+import { Pulse } from "@/components/pulse";
 import { appUrl } from "@/lib/url";
 
 export const metadata: Metadata = {
@@ -13,7 +14,7 @@ export const viewport: Viewport = { themeColor: "#f7f6f2", width: "device-width"
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
-      <body className="min-h-dvh font-sans antialiased"><Feedback>{children}</Feedback></body>
+      <body className="min-h-dvh font-sans antialiased"><Feedback>{children}</Feedback><Pulse /></body>
     </html>
   );
 }

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { isIsoDate } from "./domain/dates";
 import { CURRENCIES } from "./domain/money";
+import { PAGES } from "./domain/pages";
 
 /** One set of rules for the web API and the MCP tools. */
 const text = (max: number) => z.string().trim().max(max);
@@ -72,3 +73,4 @@ export const register = z.object({ name: text(80).min(1, "Enter your name"), ema
 export const login = z.object({ email, password: z.string().max(200) });
 export const profile = z.strictObject({ name: text(80).min(1), timezone, workspace_name: text(80).min(1), onboarded: z.literal(true) }).partial();
 export const passwordChange = z.object({ current_password: z.string().max(200), new_password: password });
+export const pulse = z.strictObject({ id, page: z.enum(PAGES) });

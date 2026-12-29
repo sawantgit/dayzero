@@ -87,7 +87,7 @@ export default async function Home() {
       </main>
       <footer className="flex flex-wrap items-start justify-between gap-6 border-t border-line py-10 text-sm text-soft">
         <div><Wordmark className="text-ink" /><p className="mt-2">Every beginning, figured out.</p></div>
-        <div className="flex flex-wrap gap-x-6 gap-y-2"><Link href="/connect" className="hover:text-ink">Connect Claude</Link>{contact && <a href={`mailto:${contact}`} className="hover:text-ink">{contact}</a>}<a href="https://github.com/sawantgit" className="hover:text-ink">Contact on GitHub</a></div>
+        <div className="flex flex-wrap gap-x-6 gap-y-2"><Link href="/connect" className="hover:text-ink">Connect Claude</Link><Link href="/privacy" className="hover:text-ink">Privacy</Link>{contact && <a href={`mailto:${contact}`} className="hover:text-ink">{contact}</a>}<a href="https://github.com/sawantgit" className="hover:text-ink">Contact on GitHub</a></div>
       </footer>
     </div>
   );

@@ -29,18 +29,23 @@ const ROUTES: Route[] = [
   // Account
   pub("POST", "auth/register", async ({ req, body }) => {
     await A.rateLimit(`signup:${A.clientIp(req)}`, 20, 3600);
-    await A.startSession(await A.createUser(await body(S.register)));
+    await A.startSession(await A.createUser(await body(S.register)), "signup");
   }),
   pub("POST", "auth/login", async ({ req, body }) => {
     const { email, password } = await body(S.login);
     await A.rateLimit(`login-ip:${A.clientIp(req)}`, 60, 900);
     await A.rateLimit(`login:${A.clientIp(req)}:${email}`, 10, 900);
-    await A.startSession(await A.authenticate(email, password));
+    await A.startSession(await A.authenticate(email, password), "login");
   }),
   pub("POST", "auth/logout", () => A.endSession()),
   pub("POST", "auth/demo", async ({ req }) => {
     await A.rateLimit(`demo:${A.clientIp(req)}`, 10, 3600);
-    await A.startSession(await createSandbox());
+    await A.startSession(await createSandbox(), "demo");
+  }),
+  pub("POST", "pulse", async ({ req, body }) => {
+    const { id, page } = await body(S.pulse);
+    await A.recordVisit(req, id, page);
+    return new Response(null, { status: 204 });
   }),
   route("PATCH", "me", async ({ user, body }) => {
     const p = await body(S.profile);

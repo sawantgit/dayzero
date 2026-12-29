@@ -25,7 +25,7 @@ One deployable app, one database. The web API and the MCP tools call the same fu
 | --- | --- |
 | Understands the goal, decides the phases, writes tasks and documents, estimates costs | Stores, validates, checks permissions, does date and budget arithmetic, prevents dependency loops, tracks progress, shares |
 
-DayZero never calls Claude or any other model. `npm run check:no-ai` fails if an AI provider, SDK, endpoint or key name appears in the code or the installed packages, or if server code makes any outbound HTTP call.
+DayZero never calls Claude or any other model. `npm run check:no-ai` fails if an AI provider, SDK, endpoint or key name appears in the code or the installed packages, or if server code makes an outbound HTTP call other than the one in `lib/google.ts`, which downloads Google's public sign-in keys when the owner opens the admin page.
 
 ## MCP server
 
@@ -101,3 +101,12 @@ The end-to-end test also runs against a live deployment. It creates two throwawa
 - No email yet, so no password reset or email verification.
 - Pricing on the landing page is a proposal. No plan limits are enforced and no payments are taken.
 - One owner per journey. Others get read-only links; there are no editing collaborators.
+
+## Admin page
+
+`/admin` shows who is on the site now, recent logins and accounts. It is closed until two environment variables are set:
+
+- `ADMIN_EMAIL`: the one Google address that may enter.
+- `GOOGLE_CLIENT_ID`: the client ID of a Google OAuth "Web application" client whose authorised redirect URI is `<site>/admin/callback`. A client ID is not a secret, and no client secret is used.
+
+Open tabs report once a minute with a random ID and the section they are on. No IP address, device or full page address is stored with a visit. Visits are kept for 30 days and logins for 90.

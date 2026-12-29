@@ -34,6 +34,10 @@ try {
     await page.goto(BASE); await page.getByRole("heading", { name: "Every beginning, figured out." }).waitFor(); await shot("landing");
     await page.getByRole("link", { name: "Start your journey" }).first().click(); await page.waitForURL("**/register");
   });
+  await step("admin page is closed to visitors", async () => {
+    await page.goto(`${BASE}/admin`); await page.getByRole("heading", { name: "Admin" }).waitFor();
+    assert.equal(await page.getByText("live now").count(), 0); await page.goto(`${BASE}/register`);
+  });
   await step("sign up", async () => {
     await page.getByLabel("Name").fill("Asha Rao"); await page.getByLabel("Email").fill(email); await page.getByLabel("Password").fill(password);
     await page.getByRole("button", { name: "Create account" }).click(); await page.waitForURL("**/onboarding"); await shot("onboarding");
