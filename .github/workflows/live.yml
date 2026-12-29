@@ -1,0 +1,19 @@
+name: Live check
+# Runs the end-to-end test against the deployed site. It creates two throwaway accounts and one 24-hour demo.
+on:
+  workflow_dispatch:
+    inputs:
+      url: { description: Site to test, default: "https://dayzero-kohl.vercel.app" }
+  push: { branches: [main], paths: [".github/workflows/live.yml"] }
+permissions: { contents: read }
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+        env: { BASE_URL: "${{ inputs.url || 'https://dayzero-kohl.vercel.app' }}" }

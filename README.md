@@ -1,5 +1,7 @@
 # DayZero
 
+Live: https://dayzero-kohl.vercel.app and MCP at https://dayzero-kohl.vercel.app/mcp
+
 **Every beginning, figured out.** DayZero turns "I want to open a café" into an ordered launch plan with tasks, dependencies, a budget and documents, counted down to Day 0.
 
 It is a complete web app on its own. Connect Claude over MCP and Claude can build and update the same plans. **There is no AI inside DayZero**: Claude is the thinking layer, DayZero is the storage and execution layer.
