@@ -1,9 +1,8 @@
 "use client";
 import { useRouter } from "next/navigation";
 import type { JourneyView } from "@/lib/services/journeys";
-import { STAGES } from "@/lib/domain/labels";
+import { STAGES, STATUS_LABEL } from "@/lib/domain/labels";
 import { CURRENCIES } from "@/lib/domain/money";
-import { STATUS_LABEL } from "../journey-list";
 import { Dialog, api, formNumber, formText, useAction, useFeedback } from "../feedback";
 import { Button, Field, Input, Select, Textarea } from "../ui";
 
@@ -38,7 +37,7 @@ export function EditJourney({ view, onClose }: { view: JourneyView; onClose: () 
         <div className="flex justify-between gap-2">
           <Button kind="danger" disabled={busy} onClick={async () => {
             if (!(await confirm({ title: "Delete this journey?", body: `“${j.title}”, its ${view.tasks.length} tasks, budget and ${view.documents.length} documents will be deleted, and share links will stop working. This can't be undone.`, action: "Delete journey", danger: true }))) return;
-            try { await api("DELETE", `journeys/${j.id}`); router.replace("/journeys"); router.refresh(); toast("Journey deleted"); } catch (err) { toast((err as Error).message, true); }
+            try { await api("DELETE", `journeys/${j.id}`); router.replace("/journeys"); router.refresh(); toast("Journey deleted"); } catch (err) { toast((err as Error).message, "error"); }
           }}>Delete journey</Button>
           <Button type="submit" kind="primary" disabled={busy}>Save journey</Button>
         </div>

@@ -130,7 +130,7 @@ export async function updateTask(ctx: Ctx, id: string, input: z.infer<typeof S.t
     const changes: string[] = [];
     if (input.status && input.status !== before.status) changes.push(input.status === "completed" ? "Completed" : `Marked as ${STATUS_TEXT[input.status]}`);
     if (input.due_date !== undefined && input.due_date !== before.due_date) changes.push(input.due_date ? `Moved to ${formatDate(input.due_date, true)}` : "Removed the deadline");
-    await log(db, ctx, journeyId, input.status === "completed" ? "task_completed" : "task_updated", `${changes.length ? changes.join(", ") : "Updated"}: “${title}”`);
+    await log(db, ctx, journeyId, input.status === "completed" ? "task_completed" : "task_updated", `${changes.length ? changes.map((c, i) => (i ? c[0].toLowerCase() + c.slice(1) : c)).join(", ") : "Updated"}: “${title}”`);
   });
   const plan = await getJourney(ctx, journeyId);
   return { journeyId, task: plan.tasks.find((t) => t.id === id)! };

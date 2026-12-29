@@ -13,7 +13,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const origin = appUrl(new Request("http://local", { headers: await headers() }));
   const check = await checkAuthorize(sp, origin);
   const box = "mx-auto flex min-h-dvh max-w-md flex-col justify-center px-5 py-10";
-  if ("error" in check) return <main className={box}><Wordmark /><h1 className="mt-8 text-2xl font-semibold">This connection can&apos;t continue</h1><p className="mt-2 text-soft">{check.error}</p></main>;
+  if ("error" in check) return <main className={box}><Wordmark /><h1 className="mt-8 text-3xl font-bold tracking-[-0.038em]">This connection can&apos;t continue</h1><p className="mt-2 text-soft">{check.error}</p></main>;
   const user = await currentUser();
   if (!user) redirect(`/login?next=${encodeURIComponent(`/oauth/authorize?${new URLSearchParams(sp)}`)}`);
   const to = new URL(check.params.redirect_uri);
@@ -25,7 +25,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   return (
     <main className={box}>
       <Wordmark />
-      <h1 className="mt-8 text-2xl font-semibold">Let {check.client.name} use your DayZero workspace?</h1>
+      <h1 className="mt-8 text-3xl font-bold tracking-[-0.038em]">Let {check.client.name} use your DayZero workspace?</h1>
       <p className="mt-3 text-sm text-soft">You are logged in as {user.sandbox_expires_at ? "a demo account" : user.email}. After you allow access, you return to <span className="font-medium text-ink">{to.host}</span>.</p>
       <div className="mt-6 space-y-4 border-y border-line py-5 text-sm">
         <div><h2 className="font-medium tracking-normal">It can</h2><p className="text-soft">Read your journeys, add and change phases, tasks, budget items and documents, and create share links.</p></div>

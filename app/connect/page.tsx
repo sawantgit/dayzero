@@ -13,7 +13,7 @@ export default async function Page() {
     <div className="mx-auto max-w-3xl px-5 py-8">
       <div className="flex items-center justify-between"><Link href="/"><Wordmark /></Link>{user ? <ButtonLink href="/overview">Workspace</ButtonLink> : <ButtonLink href="/login">Log in</ButtonLink>}</div>
       <main className="py-12">
-        <h1 className="text-3xl font-semibold">Connect Claude</h1>
+        <h1 className="text-3xl font-bold tracking-[-0.038em]">Connect Claude</h1>
         <p className="mt-3 mb-9 max-w-[62ch] text-soft">Claude does the thinking with your own Claude plan. DayZero keeps the plan, does the arithmetic and stays yours when Claude is closed.</p>
         <ConnectSteps url={url} />
         <h2 className="mt-12 text-lg font-semibold">What Claude can do</h2>

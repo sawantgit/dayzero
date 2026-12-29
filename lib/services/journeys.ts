@@ -67,8 +67,9 @@ export async function listJourneys(ctx: Ctx, query = ""): Promise<JourneyListIte
 }
 
 export async function overview(ctx: Ctx) {
-  const [journeys, upcoming, activity] = await Promise.all([
+  const [journeys, tracks, upcoming, activity] = await Promise.all([
     listJourneys(ctx),
+    phaseTracks(ctx),
     many<{ id: string; title: string; due_date: string; journey_id: string; journey_title: string; target_date: string | null }>(
       `SELECT t.id, t.title, t.due_date, j.id AS journey_id, j.title AS journey_title, j.target_date FROM tasks t
        JOIN journeys j ON j.id = t.journey_id JOIN workspaces w ON w.id = j.workspace_id
@@ -77,8 +78,33 @@ export async function overview(ctx: Ctx) {
       `SELECT a.id, a.source, a.kind, a.summary, a.created_at, j.id AS journey_id, j.title AS journey_title FROM activity_events a
        JOIN journeys j ON j.id = a.journey_id JOIN workspaces w ON w.id = j.workspace_id WHERE w.owner_id = $1 ORDER BY a.id DESC LIMIT 10`, [ctx.userId]),
   ]);
-  return { journeys, upcoming, activity };
+  return { journeys, tracks, upcoming, activity };
 }
+
+export type Track = { id: string; journey_id: string; name: string; total: number; completed: number; overdue: number; due: string | null };
+/** Every phase of the caller's journeys with its counts, for the progress tracks on journey cards. */
+export const phaseTracks = (ctx: Ctx) =>
+  many<Track>(
+    `SELECT p.id, p.journey_id, p.name, count(t.id) AS total, count(t.id) FILTER (WHERE t.status = 'completed') AS completed,
+       count(t.id) FILTER (WHERE t.status <> 'completed' AND t.due_date < $2) AS overdue, max(t.due_date) AS due
+     FROM phases p JOIN journeys j ON j.id = p.journey_id JOIN workspaces w ON w.id = j.workspace_id LEFT JOIN tasks t ON t.phase_id = p.id
+     WHERE w.owner_id = $1 GROUP BY p.id ORDER BY p.position, p.created_at`, [ctx.userId, ctx.today]);
+
+/** What the search and the notification panel need: journey names, deadlines that are close or past, and changes made through a connection. */
+export async function workspaceIndex(ctx: Ctx) {
+  const [journeys, due, changes] = await Promise.all([
+    many<{ id: string; title: string; business_type: string; status: string }>(
+      `SELECT j.id, j.title, j.business_type, j.status FROM journeys j JOIN workspaces w ON w.id = j.workspace_id WHERE w.owner_id = $1 ORDER BY (j.status = 'active') DESC, j.updated_at DESC LIMIT 200`, [ctx.userId]),
+    many<{ id: string; title: string; due_date: string; journey_id: string; journey_title: string }>(
+      `SELECT t.id, t.title, t.due_date, j.id AS journey_id, j.title AS journey_title FROM tasks t JOIN journeys j ON j.id = t.journey_id JOIN workspaces w ON w.id = j.workspace_id
+       WHERE w.owner_id = $1 AND j.status = 'active' AND t.status <> 'completed' AND t.due_date <= $2 ORDER BY t.due_date DESC, t.position LIMIT 30`, [ctx.userId, addDays(ctx.today, 3)]),
+    many<{ id: number; source: string; summary: string; created_at: Date; journey_id: string; journey_title: string }>(
+      `SELECT a.id, a.source, a.summary, a.created_at, j.id AS journey_id, j.title AS journey_title FROM activity_events a JOIN journeys j ON j.id = a.journey_id JOIN workspaces w ON w.id = j.workspace_id
+       WHERE w.owner_id = $1 AND a.source <> 'web' AND a.created_at > now() - interval '7 days' ORDER BY a.id DESC LIMIT 12`, [ctx.userId]),
+  ]);
+  return { today: ctx.today, journeys, due, changes };
+}
+export type WorkspaceIndex = Awaited<ReturnType<typeof workspaceIndex>>;
 
 type CreateInput = z.infer<typeof S.journeyCreate>;
 type CreateOptions = { template?: string; idempotencyKey?: string; dedupeByTitle?: boolean };

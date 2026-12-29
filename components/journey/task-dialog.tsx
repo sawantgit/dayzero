@@ -1,14 +1,15 @@
 "use client";
 import { useState } from "react";
-import type { JourneyView, Task } from "@/lib/services/journeys";
+import type { Task } from "@/lib/services/journeys";
 import { Dialog, api, formNumber, formText, useFeedback } from "../feedback";
 import { Button, Field, Input, Select, StateRing, Textarea } from "../ui";
-import { useTaskStatus } from "./use-task-status";
+import { useJourney } from "./journey-context";
+import { PRIORITIES } from "./task-parts";
 
-export const PRIORITIES = [["low", "Low"], ["medium", "Medium"], ["high", "High"], ["urgent", "Urgent"]] as const;
-
-export function TaskDialog({ view, task: t, phase, onClose }: { view: JourneyView; task?: Task; phase?: string; onClose: () => void }) {
-  const { setStatus, run, busy } = useTaskStatus();
+export function TaskDialog({ task: t, phase, onClose }: { task?: Task; phase?: string; onClose: () => void }) {
+  const { view, act, setStatus } = useJourney();
+  const [busy, setBusy] = useState(false);
+  const run = async (fn: () => Promise<unknown>, done?: string) => { setBusy(true); const ok = await act(fn, done); setBusy(false); return ok; };
   const { confirm } = useFeedback();
   const [deps, setDeps] = useState(new Set(t?.dependencies));
   const [find, setFind] = useState("");
@@ -33,11 +34,11 @@ export function TaskDialog({ view, task: t, phase, onClose }: { view: JourneyVie
     const position = formNumber(f, "position");
     if (position && position !== place && body.phase_id === t.phase_id) changed.position = position;
     if (status === t.status && !Object.keys(changed).length) return onClose();
-    if (await (status === t.status ? run(() => api("PATCH", `tasks/${t.id}`, changed), "Task saved") : setStatus({ id: t.id, title: body.title }, status, changed))) onClose();
+    if (await (status === t.status ? run(() => api("PATCH", `tasks/${t.id}`, changed), "Task saved") : setStatus({ id: t.id, title: body.title, state: t.state }, status, changed))) onClose();
   }
 
   return (
-    <Dialog title={t ? "Edit task" : "Add task"} onClose={onClose}>
+    <Dialog title={t ? "Edit task" : "Add task"} onClose={onClose} side>
       <form onSubmit={save} className="space-y-5">
         <Field label="Title"><Input name="title" required maxLength={240} defaultValue={t?.title} autoFocus={!t} /></Field>
         <Field label="Description"><Textarea name="description" maxLength={4000} defaultValue={t?.description} /></Field>
@@ -60,7 +61,7 @@ export function TaskDialog({ view, task: t, phase, onClose }: { view: JourneyVie
             <div className="max-h-44 overflow-y-auto rounded-md border border-line">
               {shown.map((x) => (
                 <label key={x.id} className="flex min-h-10 cursor-pointer items-center gap-2.5 px-3 py-1.5 text-sm hover:bg-paper">
-                  <input type="checkbox" className="size-4 accent-violet" checked={deps.has(x.id)} onChange={(e) => setDeps((s) => { const n = new Set(s); if (e.target.checked) n.add(x.id); else n.delete(x.id); return n; })} />
+                  <input type="checkbox" className="size-4 accent-accent" checked={deps.has(x.id)} onChange={(e) => setDeps((s) => { const n = new Set(s); if (e.target.checked) n.add(x.id); else n.delete(x.id); return n; })} />
                   <StateRing state={x.state} size={15} /><span className="min-w-0">{x.title}</span>
                 </label>))}
               {!shown.length && <p className="px-3 py-3 text-sm text-soft">No task matches “{find}”.</p>}
@@ -68,7 +69,7 @@ export function TaskDialog({ view, task: t, phase, onClose }: { view: JourneyVie
           {required.length > 0 && <p className="mt-2 text-xs text-soft">Holding up: {required.map((r) => r.title).join(", ")}</p>}
         </fieldset>
         <Field label="Notes" hint="Private. Never shown on share links."><Textarea name="notes" maxLength={8000} defaultValue={t?.notes} /></Field>
-        <div className="flex justify-between gap-2">
+        <div className="sticky bottom-[-1.25rem] -mx-5 -mb-5 flex justify-between gap-2 border-t border-line bg-panel px-5 py-3.5 sm:bottom-[-1.5rem] sm:-mx-6 sm:-mb-6 sm:px-6">
           {t ? <Button kind="danger" disabled={busy} onClick={async () => {
             if (await confirm({ title: "Delete this task?", body: `“${t.title}” will be deleted.${required.length ? ` ${required.length} ${required.length === 1 ? "task" : "tasks"} will no longer wait on it.` : ""} This can't be undone.`, action: "Delete task", danger: true }) && await run(() => api("DELETE", `tasks/${t.id}`), "Task deleted")) onClose();
           }}>Delete task</Button> : <span />}

@@ -16,7 +16,7 @@ export default function Privacy() {
     <div className="mx-auto max-w-2xl px-5 py-8">
       <Link href="/"><Wordmark /></Link>
       <main className="py-12">
-        <h1 className="text-3xl font-semibold">What DayZero records</h1>
+        <h1 className="text-3xl font-bold tracking-[-0.038em]">What DayZero records</h1>
         <p className="mt-3 text-soft">The person who runs DayZero can see names, emails, logins, who is on the site now, whether an account uses Claude, and how many journeys, tasks and documents it has. They can also pause or delete an account. The admin pages don&apos;t show what is in your plans or documents.</p>
         <dl className="mt-8 divide-y divide-line border-y border-line">{ITEMS.map(([t, d]) => <div key={t} className="py-4"><dt className="font-semibold">{t}</dt><dd className="mt-1 text-soft">{d}</dd></div>)}</dl>
         <p className="mt-8 text-soft">The site runs on Vercel and its database on Neon, and both process this data to provide the service. There are no advertising or tracking cookies.</p>

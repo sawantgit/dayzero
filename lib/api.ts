@@ -10,7 +10,7 @@ import { checkAuthorize, createApiToken, deleteApiToken, disconnect, issueCode }
 import { recordProblem } from "./problems";
 import { addBudgetItem, deleteBudgetItem, updateBudgetItem } from "./services/budget";
 import { MAX_FILE_BYTES, addDocument, deleteDocument, readDocument, updateDocument } from "./services/documents";
-import { createJourney, deleteJourney, journeyRevision, updateJourney } from "./services/journeys";
+import { createJourney, deleteJourney, journeyRevision, updateJourney, workspaceIndex } from "./services/journeys";
 import { revokeShare, saveShare, shareJourney, unsaveShare } from "./services/sharing";
 import { addPhase, addTasks, deletePhase, deleteTask, updatePhase, updateTask } from "./services/tasks";
 import { appUrl } from "./url";
@@ -94,6 +94,7 @@ const ROUTES: Route[] = [
   admin("DELETE", "admin/customers/:id", async ({ id, body }) => deleteCustomer(S.id.parse(id), (await body(S.login.pick({ email: true }))).email)),
 
   // Journeys
+  route("GET", "workspace", ({ ctx }) => workspaceIndex(ctx)),
   route("POST", "journeys", async ({ req, ctx }) => {
     const { template, ...raw } = await json(req);
     const { journey } = await createJourney(ctx, S.journeyCreate.parse(raw), { template: typeof template === "string" ? template : undefined });

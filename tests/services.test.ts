@@ -5,7 +5,7 @@ import { many, pool } from "@/lib/db";
 import { allowedRedirect, exchangeCode, issueCode, redirectMatches, refreshTokens, registerClient, resolveBearer } from "@/lib/oauth";
 import { addBudgetItem, updateBudgetItem } from "@/lib/services/budget";
 import { addDocument, readDocument, sniffType } from "@/lib/services/documents";
-import { createJourney, deleteJourney, getJourney, getWorkspaceView, listJourneys, updateJourney } from "@/lib/services/journeys";
+import { createJourney, deleteJourney, getJourney, getWorkspaceView, listJourneys, overview, updateJourney, workspaceIndex } from "@/lib/services/journeys";
 import { revokeShare, saveShare, shareJourney, sharedView } from "@/lib/services/sharing";
 import { addPhase, addTasks, deletePhase, deleteTask, updatePhase, updateTask } from "@/lib/services/tasks";
 
@@ -34,6 +34,17 @@ describe("journeys", () => {
     expect((await getJourney(a, journey.id)).journey).toMatchObject({ title: "Renamed", budget: null });
     await deleteJourney(a, journey.id);
     await expect(getJourney(a, journey.id)).rejects.toEqual(code("not_found"));
+  });
+});
+
+describe("search, notifications and the overview", () => {
+  it("only ever hold the person's own work", async () => {
+    const at = { ...a, today: "2027-01-01" }, { journey } = await createJourney(at, { title: "Private plan" }), { phase } = await addPhase(at, journey.id, { name: "One" });
+    const [soon] = await addTasks({ ...at, source: "mcp" }, journey.id, [{ phase_id: phase.id, title: "Due soon", due_date: "2027-01-03" }, { phase_id: phase.id, title: "Due later", due_date: "2027-01-09" }]);
+    const mine = await workspaceIndex(at), theirs = await workspaceIndex({ ...b, today: "2027-01-01" });
+    expect(mine.journeys.map((j) => j.id)).toContain(journey.id); expect(mine.due.filter((t) => t.journey_id === journey.id).map((t) => t.id)).toEqual([soon.id]); expect(mine.changes.some((c) => c.journey_id === journey.id)).toBe(true);
+    expect((await overview(at)).tracks.filter((t) => t.journey_id === journey.id)).toMatchObject([{ total: 2, completed: 0 }]);
+    expect(JSON.stringify([theirs, await overview(b)])).not.toContain(journey.id);
   });
 });
 

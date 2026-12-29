@@ -6,7 +6,7 @@ import { customers, liveNow, recentLogins, requireAdmin, totals } from "@/lib/ad
 
 export const metadata: Metadata = { title: "Live now" };
 const stay = (d: Date) => { const m = Math.floor((Date.now() - d.getTime()) / 60_000); return m < 1 ? "Just arrived" : m < 60 ? `Here ${m} min` : `Here ${Math.floor(m / 60)} h ${m % 60} min`; };
-const More = ({ href, children }: { href: string; children: string }) => <Link href={href} className="text-sm font-medium text-violet underline underline-offset-4">{children}</Link>;
+const More = ({ href, children }: { href: string; children: string }) => <Link href={href} className="text-sm font-medium text-accent-text underline underline-offset-4">{children}</Link>;
 
 export default async function Page() {
   await requireAdmin();
@@ -14,7 +14,7 @@ export default async function Page() {
   return (
     <>
       <AdminRefresh />
-      <h1 className="text-3xl font-semibold tracking-[-0.03em] sm:text-4xl"><span className="num">{live.length}{live.length === 100 && "+"}</span> {live.length === 1 ? "session" : "sessions"} live now</h1>
+      <h1 className="text-3xl font-bold tracking-[-0.038em] sm:text-4xl"><span className="num">{live.length}{live.length === 100 && "+"}</span> {live.length === 1 ? "session" : "sessions"} live now</h1>
       <p className="mt-2 text-sm text-soft">Updates every 20 seconds while this page is open. One session is one open tab.</p>
       <div className="mt-6">
         {live.length ? <List>{live.map((v) => <PersonRow key={v.id} name={v.name ?? (v.demo ? "Demo user" : "Visitor")} email={v.email} href={v.customer_id && `/admin/customers/${v.customer_id}`} main={v.page} sub={stay(v.started_at)} />)}</List>

@@ -102,6 +102,10 @@ The end-to-end test also runs against a live deployment. It creates two throwawa
 - Pricing on the landing page is a proposal. No plan limits are enforced and no payments are taken.
 - One owner per journey. Others get read-only links; there are no editing collaborators.
 
+## Interface
+
+Colours, type and dark theme are tokens in `app/globals.css`; shared controls are in `components/ui.tsx`. Theme, row density, collapsed sidebar, checklist view and Focus Mode are remembered per browser in `localStorage` and applied before the first paint (`lib/prefs.ts`). A milestone is a finished phase (`lib/domain/milestones.ts`), so nothing extra is stored for the timeline.
+
 ## Admin page
 
 The owner uses the normal dashboard with an extra Admin section: who is on the site now, customers, logins and sign-ups, and performance. They enter their email at `/admin`, receive a 6-digit code, and are signed in to their own DayZero account with admin access for 12 hours. A normal login never grants admin access, and nobody can register the owner's address with a password. Admin pages show names, emails, dates and counts, never what is in a plan or a document. From a customer's page the owner can sign them out, pause or restore the account, or delete it.

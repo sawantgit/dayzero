@@ -3,7 +3,7 @@ import { addDays, dayLabel, daysBetween, formatDate } from "@/lib/domain/dates";
 
 type RunwayTask = { id: string; title: string; due_date: string | null; state: TaskState };
 const DOT: Record<TaskState, string> = {
-  completed: "bg-done", in_progress: "bg-violet", ready: "border-[1.5px] border-violet bg-panel", blocked: "border-[1.5px] border-[#85808d] bg-paper",
+  completed: "bg-done-fill", in_progress: "bg-accent", ready: "border-[1.5px] border-accent bg-panel", blocked: "border-[1.5px] border-soft bg-paper",
 };
 
 /**
@@ -34,9 +34,9 @@ export function Runway({ tasks, start, today, target, onPick, milestones = [] }:
           <div key={s} className="absolute bottom-[34px] flex -translate-x-1/2 flex-col-reverse items-center gap-[3px]" style={{ left: `${(s / SLOTS) * 100}%` }}>
             {list.slice(0, 7).map((t) => {
               const late = t.state !== "completed" && t.due_date! < today;
-              const cls = `block size-2 rounded-full sm:size-2.5 ${late ? "bg-late" : DOT[t.state]}`;
+              const cls = `block size-2 rounded-full sm:size-2.5 ${late ? "bg-late-fill" : DOT[t.state]}`;
               const label = `${t.title}, ${formatDate(t.due_date!)}, ${dayLabel(t.due_date!, target)}${late ? ", overdue" : ""}`;
-              return onPick ? <button key={t.id} type="button" title={label} aria-label={label} onClick={() => onPick(t.id)} className={`${cls} hover:ring-2 hover:ring-violet/40`} /> : <span key={t.id} title={label} className={cls} />;
+              return onPick ? <button key={t.id} type="button" title={label} aria-label={label} onClick={() => onPick(t.id)} className={`${cls} transition-transform hover:scale-150 hover:ring-2 hover:ring-accent/30`} /> : <span key={t.id} title={label} className={cls} />;
             })}
             {list.length > 7 && <span className="num text-[11px] leading-none text-soft">+{list.length - 7}</span>}
           </div>
@@ -45,14 +45,14 @@ export function Runway({ tasks, start, today, target, onPick, milestones = [] }:
         <div className="absolute bottom-5 left-0 h-0.5 bg-ink" style={{ width: `${todayAt}%` }} />
         <div className="absolute bottom-[15px] h-[92px] w-px bg-ink" style={{ left: `${todayAt}%` }} />
         <span className={`absolute top-0 whitespace-nowrap bg-paper px-1 text-xs font-medium ${align(todayAt)}`} style={{ left: `${todayAt}%` }}>Today</span>
-        <svg viewBox="0 0 20 20" className="absolute bottom-[11px] size-5 -translate-x-1/2" style={{ left: `${targetAt}%` }} aria-hidden><circle cx="10" cy="10" r="7.5" fill="#f7f6f2" stroke="#4a26e8" strokeWidth="4" /></svg>
-        <span className={`num absolute -bottom-2 whitespace-nowrap text-xs font-semibold text-violet ${align(targetAt)}`} style={{ left: `${targetAt}%` }}>Day 0</span>
+        <svg viewBox="0 0 20 20" className="absolute bottom-[11px] size-5 -translate-x-1/2" style={{ left: `${targetAt}%` }} aria-hidden><circle cx="10" cy="10" r="7.5" fill="var(--color-paper)" stroke="var(--color-accent)" strokeWidth="4" /></svg>
+        <span className={`num absolute -bottom-2 whitespace-nowrap text-xs font-semibold text-accent-text ${align(targetAt)}`} style={{ left: `${targetAt}%` }}>Day 0</span>
         {todayAt > 3 && <span className="num absolute -bottom-2 left-0 whitespace-nowrap text-xs text-soft">{dayLabel(from, target)}</span>}
         {!near && todayAt > 18 && <span className={`num absolute -bottom-2 whitespace-nowrap text-xs text-soft ${align(todayAt)}`} style={{ left: `${todayAt}%` }}>{dayLabel(today, target)}</span>}
       </div>
       {milestones.length > 0 && (
         <ol className="mt-8 grid gap-x-6 gap-y-3 text-sm sm:grid-cols-3 lg:grid-cols-6">
-          {milestones.map((m) => <li key={m.title}><span className="num block text-xs font-medium text-violet">{dayLabel(m.date, target)}</span>{m.title}</li>)}
+          {milestones.map((m) => <li key={m.title}><span className="num block text-xs font-medium text-accent-text">{dayLabel(m.date, target)}</span>{m.title}</li>)}
         </ol>
       )}
     </figure>

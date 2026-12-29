@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { addDays, dayLabel, daysBetween, isIsoDate, todayIn } from "@/lib/domain/dates";
 import { findCycle, layers, taskState } from "@/lib/domain/graph";
-import { budgetSummary, progressSummary } from "@/lib/domain/metrics";
+import { focusQueue, milestones } from "@/lib/domain/milestones";
+import { budgetByCategory, budgetSummary, progressSummary } from "@/lib/domain/metrics";
 import { TEMPLATES, templateTasks } from "@/lib/domain/templates";
 
 const e = (task_id: string, depends_on_id: string) => ({ task_id, depends_on_id });
@@ -30,6 +31,27 @@ describe("budget", () => {
     expect(budgetSummary(null, [item(0.1), item(0.2)], [])).toMatchObject({ estimated: 0.3, remaining: null, utilisation_percent: null });
   });
   it("keeps the unpaid part of a partly paid item pending", () => expect(budgetSummary(100, [{ task_id: null, estimated_amount: 80, actual_amount: 30, payment_status: "partially_paid" }], []).pending).toBe(50));
+});
+describe("budget by category", () => {
+  it("adds up to the same totals as the summary, whatever the spelling", () => {
+    const item = (category: string, est: number, act: number | null, task_id: string | null = null) => ({ category, task_id, estimated_amount: est, actual_amount: act, payment_status: "unpaid" });
+    const items = [item("Legal", 10.1, 5), item("legal ", 20.2, null), item("Stock", 100, 40, "t1")], tasks = [task("t1", { estimated_cost: 100 }), task("t2", { estimated_cost: 7 })];
+    const groups = budgetByCategory(items, tasks), sum = budgetSummary(null, items, tasks);
+    expect(groups.map((g) => [g.category, g.estimated, g.count])).toEqual([["Stock", 100, 1], ["Legal", 30.3, 2], ["Costs set on tasks", 7, 1]]);
+    expect(groups.reduce((n, g) => n + g.estimated, 0)).toBeCloseTo(sum.estimated, 2); expect(groups.reduce((n, g) => n + g.actual, 0)).toBeCloseTo(sum.actual, 2);
+  });
+});
+describe("milestones", () => {
+  const phases = ["p1", "p2", "p3", "p4", "p5"].map((id) => ({ id, name: id })), done = { status: "completed", state: "completed" };
+  it("names one current phase, and tells late, started, untouched and empty ones apart", () => {
+    const m = milestones(phases, [task("a", { ...done, due_date: "2026-12-01" }), task("b", { phase_id: "p2" }), task("c", { phase_id: "p3", due_date: "2026-12-31" }), task("d", { ...done, phase_id: "p4", due_date: "2027-02-01" }), task("d2", { phase_id: "p4", due_date: "2027-01-20" })], "2027-01-01");
+    expect(m.map((x) => x.state)).toEqual(["completed", "current", "delayed", "started", "empty"]); expect(m.filter((x) => x.current).map((x) => x.id)).toEqual(["p2"]);
+    expect(m[3]).toMatchObject({ due: "2027-02-01", percent: 50, completed: 1, total: 2 });
+  });
+  it("focuses on overdue work first, then the nearest deadline, and never on blocked or finished tasks", () => {
+    const t = (id: string, o: object) => ({ ...task(id, o), priority: "medium", ...o }) as ReturnType<typeof task> & { priority: string };
+    expect(focusQueue([t("none", {}), t("soon", { due_date: "2027-01-02" }), t("soonUrgent", { due_date: "2027-01-02", priority: "urgent" }), t("blocked", { state: "blocked", due_date: "2026-12-01" }), t("late", { due_date: "2026-12-30" }), t("done", { ...done, due_date: "2026-12-01" })], "2027-01-01").map((x) => x.id)).toEqual(["late", "soonUrgent", "soon", "none"]);
+  });
 });
 describe("progress", () => {
   it("only reaches 100% when everything is done", () => {

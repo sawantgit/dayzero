@@ -65,6 +65,6 @@ export async function deleteDocument(ctx: Ctx, id: string) {
   });
 }
 export const listDocuments = (ctx: Ctx) =>
-  many<Doc & { journey_id: string; journey_title: string }>(
-    `SELECT ${DOC_COLS.split(", ").map((c) => `d.${c}`).join(", ")}, j.id AS journey_id, j.title AS journey_title FROM documents d
-     JOIN journeys j ON j.id = d.journey_id JOIN workspaces w ON w.id = j.workspace_id WHERE w.owner_id = $1 ORDER BY d.uploaded_at DESC LIMIT 500`, [ctx.userId]);
+  many<Doc & { journey_id: string; journey_title: string; task_title: string | null }>(
+    `SELECT ${DOC_COLS.split(", ").map((c) => `d.${c}`).join(", ")}, j.id AS journey_id, j.title AS journey_title, t.title AS task_title FROM documents d
+     JOIN journeys j ON j.id = d.journey_id JOIN workspaces w ON w.id = j.workspace_id LEFT JOIN tasks t ON t.id = d.task_id WHERE w.owner_id = $1 ORDER BY d.uploaded_at DESC LIMIT 500`, [ctx.userId]);

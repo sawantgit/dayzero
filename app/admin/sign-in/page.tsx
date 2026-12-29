@@ -20,7 +20,7 @@ export default async function SignIn({ searchParams }: { searchParams: Promise<{
     <div className="mx-auto flex min-h-dvh max-w-sm flex-col px-5 py-8">
       <Link href="/" className="self-start"><Wordmark /></Link>
       <main className="my-auto py-12">
-        <h1 className="text-2xl font-semibold">Admin</h1>
+        <h1 className="text-3xl font-bold tracking-[-0.038em]">Admin</h1>
         {!adminConfig() ? <p className="mt-2 text-soft">Admin sign-in isn&apos;t set up yet, so this page is closed.</p>
           : step === "code" ? <>
             <p className="mt-2 text-soft">If that is the owner&apos;s address, a 6-digit code is on its way. It can take a minute, so check spam too.</p>
@@ -29,7 +29,7 @@ export default async function SignIn({ searchParams }: { searchParams: Promise<{
               <Field label="Code"><Input name="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9 ]{6,8}" maxLength={8} required autoFocus className="num !text-lg tracking-[0.2em]" /></Field>
               <Button type="submit" kind="primary" className="w-full">Open the dashboard</Button>
             </form>
-            <p className="mt-5 text-sm text-soft"><Link href="/admin/sign-in" className="font-medium text-violet underline underline-offset-2">Send a new code</Link></p>
+            <p className="mt-5 text-sm text-soft"><Link href="/admin/sign-in" className="font-medium text-accent-text underline underline-offset-2">Send a new code</Link></p>
           </> : <>
             <p className="mt-2 text-soft">Only the owner can open the admin pages. Enter your Gmail address to get a sign-in code.</p>
             {alert}

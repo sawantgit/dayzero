@@ -15,7 +15,7 @@ export const Quiet = ({ children }: { children: ReactNode }) => <p className="bo
 /** A person on the left, what happened on the right. The whole row opens the customer when there is one. */
 export function PersonRow({ name, email, href, main, sub }: { name: string; email?: string | null; href?: string | null; main: ReactNode; sub: ReactNode }) {
   const body = <>
-    <span className="min-w-0"><span className="font-medium group-hover:text-violet">{name}</span>{email && <span className="block truncate text-soft">{email}</span>}</span>
+    <span className="min-w-0"><span className="font-medium group-hover:text-accent-text">{name}</span>{email && <span className="block truncate text-soft">{email}</span>}</span>
     <span className="num shrink-0 text-right">{main}<span className="block text-soft">{sub}</span></span>
   </>;
   const cls = "group flex items-baseline justify-between gap-4 py-3 text-sm";
@@ -39,10 +39,10 @@ export function DayBars({ title, unit, data }: { title: string; unit: string; da
       <figcaption className="flex items-baseline justify-between gap-3"><span className="font-semibold">{title}</span><span className="num text-sm text-soft">{total} in 30 days</span></figcaption>
       <div className="mt-3 flex items-stretch gap-2">
         <div className="num flex w-7 flex-col justify-between text-right text-xs text-soft" aria-hidden><span>{max || ""}</span><span>0</span></div>
-        <div className="relative flex h-28 flex-1 items-stretch gap-0.5 border-y border-line border-b-[#b9b5aa]">
+        <div className="relative flex h-28 flex-1 items-stretch gap-0.5 border-y border-line border-b-edge">
           {data.map((d, i) => (
             <div key={d.day} className="group relative flex min-w-0 flex-1 items-end hover:bg-sunk">
-              <div className="w-full rounded-t-[3px] bg-violet group-hover:bg-violet-deep" style={{ height: d.n ? `max(3px, ${(d.n / max) * 100}%)` : 0 }} />
+              <div className="w-full rounded-t-[3px] bg-accent group-hover:bg-accent-hover" style={{ height: d.n ? `max(3px, ${(d.n / max) * 100}%)` : 0 }} />
               <span className={`num pointer-events-none absolute bottom-full z-10 mb-1 hidden rounded bg-ink px-2 py-1 text-xs whitespace-nowrap text-white group-hover:block ${i < 6 ? "left-0" : i > 23 ? "right-0" : "left-1/2 -translate-x-1/2"}`}>{formatDate(d.day)}: {count(d.n, unit)}</span>
             </div>
           ))}

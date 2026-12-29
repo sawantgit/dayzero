@@ -51,6 +51,19 @@ export function budgetSummary(budget: number | null, items: MetricItem[], tasks:
   };
 }
 
+/** The same lines as budgetSummary, grouped. Costs set on tasks form their own group so the groups always add up to the totals. */
+export function budgetByCategory(items: (MetricItem & { category: string })[], tasks: MetricTask[]) {
+  const itemised = new Set(items.map((i) => i.task_id).filter(Boolean));
+  const groups = new Map<string, { name: string; est: number; act: number; count: number }>();
+  const add = (name: string, est: number | null, act: number | null) => {
+    const k = name.trim().toLowerCase(), g = groups.get(k) ?? { name: name.trim(), est: 0, act: 0, count: 0 };
+    g.est += minor(est); g.act += minor(act); g.count += 1; groups.set(k, g);
+  };
+  for (const i of items) add(i.category, i.estimated_amount, i.actual_amount);
+  for (const t of tasks) if (!itemised.has(t.id) && (t.estimated_cost !== null || t.actual_cost !== null)) add("Costs set on tasks", t.estimated_cost, t.actual_cost);
+  return [...groups.values()].map((g) => ({ category: g.name, estimated: major(g.est), actual: major(g.act), count: g.count })).sort((a, b) => Math.max(b.estimated, b.actual) - Math.max(a.estimated, a.actual));
+}
+
 export function progressSummary(phases: { id: string; name: string }[], tasks: MetricTask[], today: string) {
   const open = tasks.filter((t) => t.status !== "completed");
   const pct = (list: MetricTask[]) =>

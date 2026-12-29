@@ -42,7 +42,7 @@ export function AuthForm({ mode, next }: { mode: "login" | "register"; next: str
       </form>
       <p className="mt-5 text-sm text-soft">
         {register ? "Already have an account? " : "New to DayZero? "}
-        <Link className="font-medium text-violet underline underline-offset-2" href={(register ? "/login" : "/register") + q}>{register ? "Log in" : "Create an account"}</Link>
+        <Link className="font-medium text-accent-text underline underline-offset-2" href={(register ? "/login" : "/register") + q}>{register ? "Log in" : "Create an account"}</Link>
       </p>
     </>
   );

@@ -21,3 +21,16 @@ export function dayLabel(date: string, target: string | null) {
 export function formatDate(d: string, withYear = false) {
   return new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", ...(withYear ? { year: "numeric" } : {}), timeZone: "UTC" }).format(toUtc(d));
 }
+
+/** "Today", "Tomorrow", "Friday", then the date itself. */
+export function nearDate(d: string, today: string) {
+  const n = daysBetween(today, d);
+  if (n === 0) return "Today";
+  if (n === 1) return "Tomorrow";
+  if (n === -1) return "Yesterday";
+  return n > 1 && n < 7 ? new Intl.DateTimeFormat("en-GB", { weekday: "long", timeZone: "UTC" }).format(toUtc(d)) : formatDate(d);
+}
+export function hourIn(timezone: string, now = new Date()) {
+  const h = (tz: string) => Number(new Intl.DateTimeFormat("en-GB", { hour: "2-digit", hourCycle: "h23", timeZone: tz }).format(now));
+  try { return h(timezone); } catch { return h("Asia/Kolkata"); }
+}

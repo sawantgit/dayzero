@@ -1,17 +1,10 @@
 import type { Metadata } from "next";
 import { NewJourney } from "@/components/new-journey";
-import { PageHead } from "@/components/ui";
 import { ctxFor, requirePageUser } from "@/lib/auth";
 import { TEMPLATES, getTemplate, templateTasks } from "@/lib/domain/templates";
 
-export const metadata: Metadata = { title: "Create journey" };
+export const metadata: Metadata = { title: "New journey" };
 export default async function Page({ searchParams }: { searchParams: Promise<{ template?: string }> }) {
-  const ctx = ctxFor(await requirePageUser());
-  const t = (await searchParams).template;
-  return (
-    <>
-      <PageHead title="Create journey">Only the name is required. Everything can be edited later.</PageHead>
-      <NewJourney minDate={ctx.today} initial={t && getTemplate(t) ? t : "cafe"} templates={TEMPLATES.map((x) => ({ id: x.id, name: x.name, businessType: x.businessType, count: templateTasks(x).length }))} />
-    </>
-  );
+  const ctx = ctxFor(await requirePageUser()), t = (await searchParams).template;
+  return <NewJourney key={t} heading="What are you starting?" minDate={ctx.today} initial={t && getTemplate(t) ? t : undefined} templates={TEMPLATES.map((x) => ({ id: x.id, name: x.name, businessType: x.businessType, summary: x.summary, count: templateTasks(x).length }))} />;
 }

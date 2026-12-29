@@ -1,44 +1,146 @@
 @import "tailwindcss";
 @import "@fontsource-variable/inter";
 
+/*
+ * Colour roles. "fill" colours are the brand values, used for shapes. The plain name is a deeper step
+ * of the same hue for words, because the brand success, warning and error values are too light to read.
+ */
 @theme {
-  --color-paper: #f7f6f2;
+  --color-paper: #f8f8fa;
   --color-panel: #ffffff;
-  --color-sunk: #eceae4;
-  --color-line: #dcd9d0;
-  --color-ink: #16141f;
-  --color-soft: #5d5968;
-  --color-violet: #4a26e8;
-  --color-violet-deep: #3714c4;
-  --color-violet-wash: #ebe7fd;
-  --color-done: #1d7a4b;
-  --color-done-wash: #e1f1e7;
-  --color-warn: #935600;
-  --color-warn-wash: #fbeecf;
-  --color-late: #b3261e;
-  --color-late-wash: #fae5e2;
+  --color-raised: #ffffff;
+  --color-sunk: #f0f0f4;
+  --color-line: #eaeaf0;
+  --color-edge: #c6c6d1;
+  --color-ink: #18181b;
+  --color-soft: #6b6b75;
+  --color-accent: #6957e8;
+  --color-accent-hover: #5846d6;
+  --color-accent-text: #5341d6;
+  --color-accent-wash: #f0edff;
+  --color-accent-dim: #c5bdf6;
+  --color-done: #0f7a4e;
+  --color-done-fill: #16a36a;
+  --color-done-wash: #e7f6ef;
+  --color-warn: #8a5a0b;
+  --color-warn-fill: #e6a23c;
+  --color-warn-wash: #fdf4e3;
+  --color-late: #b93535;
+  --color-late-fill: #e05252;
+  --color-late-wash: #fdeded;
   --font-sans: "Inter Variable", Helvetica, Arial, sans-serif;
-  --radius-sm: 4px;
-  --radius-md: 6px;
-  --radius-lg: 10px;
+  --radius-sm: 5px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --shadow-lift: 0 1px 2px rgb(24 24 27 / 0.04), 0 8px 24px -12px rgb(24 24 27 / 0.16);
+  --shadow-float: 0 0 0 1px rgb(24 24 27 / 0.05), 0 16px 48px -12px rgb(24 24 27 / 0.28);
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --animate-in: rise 180ms var(--ease-out);
+  --animate-page: fade 160ms ease-out;
+  --animate-shimmer: shimmer 1.6s ease-in-out infinite;
+  --animate-pop: pop 420ms var(--ease-out);
+  --animate-halo: halo 900ms ease-out;
+}
+@custom-variant dark (&:where([data-theme="dark"] *));
+@custom-variant mini (html[data-sidebar="collapsed"] &);
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --color-paper: #111114;
+  --color-panel: #19191e;
+  --color-raised: #212128;
+  --color-sunk: #25252d;
+  --color-line: #2a2a33;
+  --color-edge: #484854;
+  --color-ink: #f2f2f5;
+  --color-soft: #a1a1ad;
+  --color-accent-hover: #7969f0;
+  --color-accent-text: #aca1ff;
+  --color-accent-wash: #26213f;
+  --color-accent-dim: #51479a;
+  --color-done: #4cc38a;
+  --color-done-fill: #23a870;
+  --color-done-wash: #142a20;
+  --color-warn: #f0b95b;
+  --color-warn-wash: #2e2413;
+  --color-late: #ff8f8f;
+  --color-late-wash: #351c1e;
+  --shadow-lift: 0 1px 2px rgb(0 0 0 / 0.3), 0 8px 24px -12px rgb(0 0 0 / 0.6);
+  --shadow-float: 0 0 0 1px rgb(255 255 255 / 0.07), 0 16px 48px -8px rgb(0 0 0 / 0.7);
 }
 
 @layer base {
-  html { color-scheme: light; -webkit-text-size-adjust: 100%; }
+  html { color-scheme: light; -webkit-text-size-adjust: 100%; --row-y: 0.625rem; }
+  html[data-density="compact"] { --row-y: 0.25rem; }
   body { background: var(--color-paper); color: var(--color-ink); font-feature-settings: "cv11", "ss03"; line-height: 1.5; }
-  h1, h2, h3 { letter-spacing: -0.02em; line-height: 1.15; text-wrap: balance; }
+  h1, h2, h3 { letter-spacing: -0.022em; line-height: 1.15; text-wrap: balance; }
   button:not(:disabled), select, summary, [role="button"] { cursor: pointer; }
-  :focus-visible { outline: 2px solid var(--color-violet); outline-offset: 2px; border-radius: 4px; }
-  dialog { margin: auto; color: inherit; }
-  dialog::backdrop { background: rgb(22 20 31 / 0.4); }
-  ::selection { background: var(--color-violet-wash); }
+  :focus-visible { outline: 2px solid var(--color-accent-text); outline-offset: 2px; border-radius: 5px; }
+  ::selection { background: var(--color-accent); color: #fff; }
+  dialog { color: inherit; }
+  dialog::backdrop { background: rgb(17 17 20 / 0.45); transition: opacity 180ms; }
+  dialog[open]::backdrop { @starting-style { opacity: 0; } }
+  [popover] { border: 0; color: inherit; }
+  summary { list-style: none; }
+  summary::-webkit-details-marker { display: none; }
+}
+
+@layer components {
+  /* Dialogs and menus arrive from where they belong, and leave a little faster. */
+  .dlg { transition: opacity 180ms var(--ease-out), transform 180ms var(--ease-out); }
+  .dlg[open] { @starting-style { opacity: 0; transform: translateY(8px) scale(0.985); } }
+  .sheet { transition: opacity 220ms var(--ease-out), transform 220ms var(--ease-out); }
+  .sheet[open] { @starting-style { opacity: 0; transform: translateX(32px); } }
+  .dlg[data-closing], .sheet[data-closing] { opacity: 0; transform: translateY(4px); transition-duration: 110ms; }
+  .pop { transition: opacity 130ms var(--ease-out), transform 130ms var(--ease-out); }
+  .pop:popover-open { @starting-style { opacity: 0; transform: translateY(-4px); } }
+
+  /* Height animation without measuring. Content stays out of reach while closed (inert, set in the component). */
+  .fold { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 240ms var(--ease-out); }
+  .fold[data-open="true"] { grid-template-rows: 1fr; }
+  .fold > * { min-height: 0; overflow: hidden; }
+  .fold[data-open="true"] > * { overflow: visible; transition: overflow 0s 240ms allow-discrete; }
+
+  /* Tooltips for pointer and keyboard. Touch screens have the visible label or the aria-label instead. */
+  [data-tip] { position: relative; }
+  [data-tip]::after {
+    content: attr(data-tip); display: none; position: absolute; z-index: 60; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%);
+    padding: 0.25rem 0.5rem; border-radius: 6px; background: var(--color-ink); color: var(--color-paper); font-size: 0.75rem; font-weight: 500; line-height: 1.3; white-space: nowrap; pointer-events: none;
+  }
+  [data-tip][data-side="bottom"]::after { bottom: auto; top: calc(100% + 6px); }
+  [data-tip][data-side="right"]::after { bottom: auto; left: calc(100% + 10px); top: 50%; transform: translateY(-50%); }
+  [data-tip][data-end]::after { left: auto; right: 0; transform: none; }
+  @media (hover: hover) { [data-tip]:hover::after { display: block; animation: fade 120ms 350ms both; } }
+  [data-tip]:focus-visible::after { display: block; }
+  .tip-mini[data-tip]::after { display: none !important; }
+  html[data-sidebar="collapsed"] .tip-mini[data-tip]:is(:hover, :focus-visible)::after { display: block !important; }
+
+  .check-draw { stroke-dasharray: 14; animation: draw 260ms 40ms var(--ease-out) backwards; }
 }
 
 @utility num { font-variant-numeric: tabular-nums; }
 @utility field {
-  width: 100%; min-height: 2.5rem; padding: 0.5rem 0.75rem; background: var(--color-panel);
-  border: 1px solid #b9b5aa; border-radius: var(--radius-md); font-size: 1rem; line-height: 1.4;
+  width: 100%; min-height: 2.5rem; padding: 0.5rem 0.75rem; background-color: var(--color-panel);
+  border: 1px solid var(--color-edge); border-radius: var(--radius-md); font-size: 1rem; line-height: 1.4; transition: border-color 120ms;
   @media (min-width: 640px) { font-size: 0.875rem; }
-  &::placeholder { color: #85808d; }
+  &:hover { border-color: var(--color-soft); }
+  &::placeholder { color: var(--color-soft); opacity: 0.85; }
+  &:is(select) {
+    appearance: none; padding-right: 2.25rem; background-repeat: no-repeat; background-position: right 0.75rem center; background-size: 0.875rem;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23888894' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  }
+  &:disabled { background-color: var(--color-sunk); color: var(--color-soft); }
 }
-@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; scroll-behavior: auto !important; } }
+@utility surface { background: var(--color-panel); border: 1px solid var(--color-line); border-radius: var(--radius-lg); }
+
+@keyframes fade { from { opacity: 0; } }
+@keyframes rise { from { opacity: 0; transform: translateY(6px); } }
+@keyframes shimmer { 50% { opacity: 0.45; } }
+@keyframes draw { from { stroke-dashoffset: 14; } }
+@keyframes pop { 0% { transform: scale(0.8); } 55% { transform: scale(1.12); } }
+@keyframes halo { from { opacity: 0.55; transform: scale(0.9); } to { opacity: 0; transform: scale(1.7); } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after, ::backdrop { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
+}
