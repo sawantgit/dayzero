@@ -1,36 +1,49 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { AdminRefresh } from "@/components/admin-refresh";
-import { Button, Wordmark } from "@/components/ui";
+import { Button, Field, Input, Wordmark } from "@/components/ui";
 import { adminConfig, dashboard, isAdmin } from "@/lib/admin";
 
 export const metadata: Metadata = { title: "Admin", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
 
 const ERRORS: Record<string, string> = {
-  account: "That Google account can't open this page. Sign in with the owner's account.",
-  expired: "The sign-in took too long or was opened in another tab. Try again.",
-  cancelled: "Sign-in was cancelled.",
-  failed: "Google's reply couldn't be checked. Try again.",
+  code: "That code is wrong or has expired. Check the newest email, or ask for a new code.",
+  limit: "Too many attempts. Wait 15 minutes and try again.",
+  failed: "Something went wrong. Try again in a minute.",
 };
 const when = (d: Date) => new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" }).format(d);
 const stay = (d: Date) => { const m = Math.floor((Date.now() - d.getTime()) / 60_000); return m < 1 ? "just arrived" : m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`; };
 const KIND = { signup: "Signed up", login: "Logged in", demo: "Opened the demo" };
 const ROW = "flex items-baseline justify-between gap-4 py-3";
 
-export default async function Admin({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
+export default async function Admin({ searchParams }: { searchParams: Promise<{ error?: string; step?: string }> }) {
   if (!(await isAdmin())) {
-    const error = ERRORS[(await searchParams).error ?? ""];
+    const { error: code, step } = await searchParams;
+    const error = code && ERRORS[code];
+    const alert = error && <p role="alert" className="mt-5 rounded-md bg-late-wash px-3 py-2 text-sm text-late">{error}</p>;
     return (
       <div className="mx-auto flex min-h-dvh max-w-sm flex-col px-5 py-8">
         <Wordmark />
         <main className="my-auto py-12">
           <h1 className="text-2xl font-semibold">Admin</h1>
-          {adminConfig() ? <>
-            <p className="mt-2 text-soft">Only the owner&apos;s Google account can open this page.</p>
-            {error && <p role="alert" className="mt-5 rounded-md bg-late-wash px-3 py-2 text-sm text-late">{error}</p>}
-            {/* A plain link: it leaves for Google, so it must not be prefetched. */}
-            <a href="/admin/login" className="mt-6 inline-flex min-h-11 w-full items-center justify-center rounded-md bg-violet px-4 text-sm font-medium text-white hover:bg-violet-deep">Sign in with Google</a>
-          </> : <p className="mt-2 text-soft">Google sign-in isn&apos;t set up yet, so this page is closed.</p>}
+          {!adminConfig() ? <p className="mt-2 text-soft">Admin sign-in isn&apos;t set up yet, so this page is closed.</p>
+            : step === "code" ? <>
+              <p className="mt-2 text-soft">If that is the owner&apos;s address, a 6-digit code is on its way. It can take a minute, so check spam too.</p>
+              {alert}
+              <form action="/admin/login" method="post" className="mt-6 space-y-4">
+                <Field label="Code"><Input name="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9 ]{6,8}" maxLength={8} required autoFocus className="num !text-lg tracking-[0.2em]" /></Field>
+                <Button type="submit" kind="primary" className="w-full">Open the dashboard</Button>
+              </form>
+              <p className="mt-5 text-sm text-soft"><Link href="/admin" className="font-medium text-violet underline underline-offset-2">Send a new code</Link></p>
+            </> : <>
+              <p className="mt-2 text-soft">Only the owner can open this page. Enter your Gmail address to get a sign-in code.</p>
+              {alert}
+              <form action="/admin/code" method="post" className="mt-6 space-y-4">
+                <Field label="Email"><Input name="email" type="email" autoComplete="email" required /></Field>
+                <Button type="submit" kind="primary" className="w-full">Email me a code</Button>
+              </form>
+            </>}
         </main>
       </div>
     );

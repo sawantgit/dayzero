@@ -1,20 +1,39 @@
 import { cookies } from "next/headers";
+import { NextResponse, type NextRequest } from "next/server";
 import { sha256 } from "./crypto";
 import { many, one } from "./db";
+import { AppError } from "./errors";
+import { appUrl } from "./url";
 
-/** Admin access is separate from DayZero accounts: one Google address, set in ADMIN_EMAIL. */
+/** Admin access is separate from DayZero accounts: one email address, set in ADMIN_EMAIL, proved with a one-time code. */
 export const ADMIN_COOKIE = "dz_admin";
-export const STATE_COOKIE = "dz_admin_state";
 export const ADMIN_HOURS = 12;
 
 export function adminConfig() {
-  const email = process.env.ADMIN_EMAIL?.trim().toLowerCase(), clientId = process.env.GOOGLE_CLIENT_ID?.trim();
-  return email && clientId ? { email, clientId } : null;
+  const email = process.env.ADMIN_EMAIL?.trim().toLowerCase();
+  return email && process.env.NEON_AUTH_BASE_URL?.trim().startsWith("https://") ? { email } : null;
 }
 export async function isAdmin() {
   const token = (await cookies()).get(ADMIN_COOKIE)?.value;
   if (!token || !adminConfig()) return false;
   return !!(await one(`SELECT 1 FROM admin_sessions WHERE token_hash = $1 AND expires_at > now()`, [sha256(token)]));
+}
+
+/** Runs one of the sign-in forms and always ends back on /admin. `run` returns the query string to land on. */
+export async function adminForm(req: NextRequest, keep: string, run: (form: FormData, cookies: NextResponse["cookies"]) => Promise<string>) {
+  const base = appUrl(req), res = new NextResponse(null, { status: 303, headers: { "Cache-Control": "no-store" } });
+  let to = "";
+  try {
+    const origin = req.headers.get("origin");
+    if (origin && origin !== base) throw new AppError("forbidden", "This request came from another site.");
+    if (adminConfig()) to = await run(await req.formData(), res.cookies);
+  } catch (e) {
+    const limited = e instanceof AppError && e.code === "rate_limited";
+    if (!(e instanceof AppError)) console.error("admin sign-in failed", e);
+    to = `?${keep}error=${limited ? "limit" : "failed"}`;
+  }
+  res.headers.set("Location", `${base}/admin${to}`);
+  return res;
 }
 
 const REAL = `u.sandbox_expires_at IS NULL AND u.email NOT LIKE '%@test.example'`; // the automated live check signs up as @test.example

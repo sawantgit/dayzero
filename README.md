@@ -25,7 +25,7 @@ One deployable app, one database. The web API and the MCP tools call the same fu
 | --- | --- |
 | Understands the goal, decides the phases, writes tasks and documents, estimates costs | Stores, validates, checks permissions, does date and budget arithmetic, prevents dependency loops, tracks progress, shares |
 
-DayZero never calls Claude or any other model. `npm run check:no-ai` fails if an AI provider, SDK, endpoint or key name appears in the code or the installed packages, or if server code makes an outbound HTTP call other than the one in `lib/google.ts`, which downloads Google's public sign-in keys when the owner opens the admin page.
+DayZero never calls Claude or any other model. `npm run check:no-ai` fails if an AI provider, SDK, endpoint or key name appears in the code or the installed packages, or if server code makes an outbound HTTP call other than the one in `lib/email-code.ts`, which sends and checks the owner's sign-in code for the admin page.
 
 ## MCP server
 
@@ -104,9 +104,11 @@ The end-to-end test also runs against a live deployment. It creates two throwawa
 
 ## Admin page
 
-`/admin` shows who is on the site now, recent logins and accounts. It is closed until two environment variables are set:
+`/admin` shows who is on the site now, recent logins and accounts. The owner enters their email, receives a 6-digit code and is signed in for 12 hours. It is closed until two environment variables are set:
 
-- `ADMIN_EMAIL`: the one Google address that may enter.
-- `GOOGLE_CLIENT_ID`: the client ID of a Google OAuth "Web application" client whose authorised redirect URI is `<site>/admin/callback`. A client ID is not a secret, and no client secret is used.
+- `ADMIN_EMAIL`: the one address that may enter.
+- `NEON_AUTH_BASE_URL`: set by Neon's Vercel integration. Neon Auth sends and checks the codes. Add the site's address to its trusted domains.
+
+Codes are sent by Neon's shared sender. Neon recommends your own SMTP sender for reliable delivery; set one in the Neon console if codes arrive late.
 
 Open tabs report once a minute with a random ID and the section they are on. No IP address, device or full page address is stored with a visit. Visits are kept for 30 days and logins for 90.

@@ -1,81 +1,93 @@
-import { generateKeyPairSync, randomUUID, sign } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { NextRequest } from "next/server";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const jar = new Map<string, string>();
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: (k: string) => (jar.has(k) ? { value: jar.get(k) } : undefined), set: (k: string, v: string) => void jar.set(k, v), delete: (k: string) => void jar.delete(k) }) }));
 
-import { POST as callback } from "@/app/admin/callback/route";
-import { GET as login } from "@/app/admin/login/route";
+import { POST as requestCode } from "@/app/admin/code/route";
+import { POST as login } from "@/app/admin/login/route";
 import { POST as logout } from "@/app/admin/logout/route";
-import { ADMIN_COOKIE, STATE_COOKIE, dashboard, isAdmin } from "@/lib/admin";
+import { ADMIN_COOKIE, dashboard, isAdmin } from "@/lib/admin";
 import { handle } from "@/lib/api";
 import { createUser, startSession } from "@/lib/auth";
-import { sha256url } from "@/lib/crypto";
 import { many, pool } from "@/lib/db";
 
-const OWNER = "owner@gmail.com", CLIENT = "test-client.apps.googleusercontent.com", SITE = "http://localhost:3100";
-const google = generateKeyPairSync("rsa", { modulusLength: 2048 }), stranger = generateKeyPairSync("rsa", { modulusLength: 2048 });
-const b64 = (o: object) => Buffer.from(JSON.stringify(o)).toString("base64url");
-const now = () => Math.floor(Date.now() / 1000);
-
-type Opt = { claims?: object; head?: object; key?: typeof google; form?: Record<string, string>; cookie?: string | null };
-/** Starts a sign-in, then answers the way Google would. */
-async function signIn({ claims, head, key = google, form, cookie }: Opt = {}) {
-  const start = await login(new Request(`${SITE}/admin/login`));
-  const to = new URL(start.headers.get("location")!), state = to.searchParams.get("state")!;
-  expect(to.origin).toBe("https://accounts.google.com"); expect(to.searchParams.get("nonce")).toBe(sha256url(state));
-  const body = `${b64({ alg: "RS256", kid: "k1", ...head })}.${b64({ iss: "https://accounts.google.com", aud: CLIENT, sub: "1", email: OWNER, email_verified: true, nonce: sha256url(state), iat: now(), exp: now() + 3600, ...claims })}`;
-  const token = `${body}.${sign("RSA-SHA256", Buffer.from(body), key.privateKey).toString("base64url")}`;
-  const sent = cookie === undefined ? state : cookie;
-  const res = await callback(new NextRequest(`${SITE}/admin/callback`, {
-    method: "POST", headers: { "x-forwarded-for": randomUUID(), ...(sent ? { cookie: `${STATE_COOKIE}=${sent}` } : {}) }, body: new URLSearchParams({ state, id_token: token, ...form }),
-  }));
-  const session = res.cookies.get(ADMIN_COOKIE)?.value;
+const OWNER = "owner@gmail.com", SITE = "http://localhost:3100", AUTH = "https://auth.example/db/auth";
+/** Stands in for Neon Auth: remembers what it was asked and accepts one code. */
+let sent: string[] = [], reply: { status: number; body: object } | undefined;
+const neon = async (url: string, init: RequestInit) => {
+  const body = JSON.parse(init.body as string);
+  expect(new Headers(init.headers).get("origin")).toBe(SITE);
+  if (reply) return Response.json(reply.body, { status: reply.status });
+  if (url === `${AUTH}/email-otp/send-verification-otp`) { expect(body.type).toBe("sign-in"); sent.push(body.email); return Response.json({ success: true }); }
+  if (url === `${AUTH}/sign-in/email-otp`) return body.otp === "123456" && body.email === OWNER ? Response.json({ token: "t", user: { email: OWNER, emailVerified: true } }) : Response.json({ code: "INVALID_OTP" }, { status: 400 });
+  throw new Error(`unexpected request to ${url}`);
+};
+const post = (run: typeof login, path: string, form: Record<string, string>, headers: Record<string, string> = {}) =>
+  run(new NextRequest(`${SITE}/admin/${path}`, { method: "POST", headers: { "x-forwarded-for": randomUUID(), origin: SITE, ...headers }, body: new URLSearchParams(form) }));
+const ask = (email: string, h?: Record<string, string>) => post(requestCode, "code", { email }, h).then((r) => r.headers.get("location"));
+async function enter(code: string, h?: Record<string, string>) {
+  const res = await post(login, "login", { code }, h), session = res.cookies.get(ADMIN_COOKIE)?.value;
   jar.clear(); if (session) jar.set(ADMIN_COOKIE, session);
   return { to: res.headers.get("location"), session };
 }
 
-beforeAll(() => {
-  vi.stubEnv("ADMIN_EMAIL", "Owner@Gmail.com"); vi.stubEnv("GOOGLE_CLIENT_ID", CLIENT); vi.stubEnv("APP_URL", SITE);
-  vi.stubGlobal("fetch", async () => Response.json({ keys: [{ ...google.publicKey.export({ format: "jwk" }), kid: "k1", alg: "RS256" }] }));
+beforeAll(async () => {
+  vi.stubEnv("ADMIN_EMAIL", "Owner@Gmail.com"); vi.stubEnv("NEON_AUTH_BASE_URL", `${AUTH}/`); vi.stubEnv("APP_URL", SITE); vi.stubGlobal("fetch", neon);
+  await many(`DELETE FROM rate_limits WHERE key LIKE 'admin-%'`);
 });
-beforeEach(() => jar.clear());
+beforeEach(() => { jar.clear(); sent = []; reply = undefined; });
 afterAll(async () => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); await pool().end(); });
 
 describe("admin sign-in", () => {
-  it("lets the owner in, and sign out ends the session", async () => {
-    const r = await signIn();
+  it("emails the owner a code, lets them in with it, and sign out ends the session", async () => {
+    expect(await ask(" OWNER@gmail.com ")).toBe(`${SITE}/admin?step=code`); expect(sent).toEqual([OWNER]);
+    const r = await enter("123 456");
     expect(r.to).toBe(`${SITE}/admin`); expect(await isAdmin()).toBe(true);
     await logout(new NextRequest(`${SITE}/admin/logout`, { method: "POST", headers: { cookie: `${ADMIN_COOKIE}=${r.session}` } }));
     expect(await isAdmin()).toBe(false);
   });
-  it.each<[string, Opt, string]>([
-    ["another Gmail account", { claims: { email: "someone@gmail.com" } }, "account"],
-    ["a look-alike address", { claims: { email: "owner@gmail.com.evil.com" } }, "account"],
-    ["an unverified email", { claims: { email_verified: false } }, "failed"],
-    ["a token signed by someone else", { key: stranger }, "failed"],
-    ["an unsigned token", { head: { alg: "none" } }, "failed"],
-    ["a token meant for another app", { claims: { aud: "other-app" } }, "failed"],
-    ["a token from another issuer", { claims: { iss: "https://evil.example" } }, "failed"],
-    ["an expired token", { claims: { exp: now() - 3600 } }, "failed"],
-    ["a token replayed from an earlier sign-in", { claims: { nonce: "old" } }, "failed"],
-    ["a reply to a sign-in this browser never started", { cookie: null }, "expired"],
-    ["a reply with someone else's state", { cookie: "different" }, "expired"],
-    ["a cancelled sign-in", { form: { error: "access_denied" } }, "cancelled"],
-  ])("refuses %s", async (_, opt, error) => {
-    const r = await signIn(opt);
-    expect(r.to).toBe(`${SITE}/admin?error=${error}`); expect(r.session).toBeUndefined(); expect(await isAdmin()).toBe(false);
+  it("sends nothing to any other address and gives the same answer", async () => {
+    for (const e of ["someone@gmail.com", "owner@gmail.com.evil.com", "owner+x@gmail.com", ""]) expect(await ask(e)).toBe(`${SITE}/admin?step=code`);
+    expect(sent).toEqual([]);
   });
-  it("ignores a made-up cookie and a normal DayZero login with the owner's email", async () => {
+  it.each(["000000", "12345", "abcdef", ""])("refuses the code %j", async (code) => {
+    expect(await enter(code)).toEqual({ to: `${SITE}/admin?step=code&error=code`, session: undefined }); expect(await isAdmin()).toBe(false);
+  });
+  it.each<[string, object]>([["another person", { email: "someone@gmail.com", emailVerified: true }], ["an unverified email", { email: OWNER, emailVerified: false }]])("refuses a reply about %s", async (_, user) => {
+    reply = { status: 200, body: { user } }; expect((await enter("123456")).session).toBeUndefined();
+  });
+  it("says so when the code service is down, and lets nobody in", async () => {
+    const quiet = vi.spyOn(console, "error").mockImplementation(() => {});
+    reply = { status: 503, body: {} };
+    expect(await ask(OWNER)).toBe(`${SITE}/admin?error=failed`);
+    expect(await enter("123456")).toEqual({ to: `${SITE}/admin?step=code&error=failed`, session: undefined });
+    quiet.mockRestore();
+  });
+  it("stops repeated guessing, even once the right code is used", async () => {
+    const h = { "x-forwarded-for": randomUUID() };
+    for (let i = 0; i < 10; i++) await enter("000000", h);
+    expect(await enter("123456", h)).toEqual({ to: `${SITE}/admin?step=code&error=limit`, session: undefined });
+  });
+  it("stops repeated code requests", async () => {
+    const h = { "x-forwarded-for": randomUUID() };
+    for (let i = 0; i < 5; i++) await ask(OWNER, h);
+    expect(await ask(OWNER, h)).toBe(`${SITE}/admin?error=limit`); expect(sent).toHaveLength(5);
+  });
+  it("refuses forms posted from another site", async () => {
+    expect(await ask(OWNER, { origin: "https://evil.example" })).toBe(`${SITE}/admin?error=failed`); expect(sent).toEqual([]);
+    expect((await enter("123456", { origin: "https://evil.example" })).session).toBeUndefined();
+  });
+  it("ignores a made-up cookie and a normal DayZero login", async () => {
     jar.set(ADMIN_COOKIE, "guess"); expect(await isAdmin()).toBe(false);
     jar.clear();
-    const id = await createUser({ name: "Impostor", email: `o-${Date.now()}@example.com`, password: "long-enough-pw" });
-    await startSession(id, "login"); expect(await isAdmin()).toBe(false);
+    await startSession(await createUser({ name: "Impostor", email: `o-${Date.now()}@example.com`, password: "long-enough-pw" }), "login");
+    expect(await isAdmin()).toBe(false);
   });
   it("stays closed when it is not configured", async () => {
-    await signIn(); expect(await isAdmin()).toBe(true);
-    vi.stubEnv("ADMIN_EMAIL", ""); expect(await isAdmin()).toBe(false); vi.stubEnv("ADMIN_EMAIL", OWNER);
+    await enter("123456"); expect(await isAdmin()).toBe(true);
+    vi.stubEnv("ADMIN_EMAIL", ""); expect(await isAdmin()).toBe(false); expect(await ask("")).toBe(`${SITE}/admin`); vi.stubEnv("ADMIN_EMAIL", OWNER);
   });
 });
 

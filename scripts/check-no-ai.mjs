@@ -14,11 +14,11 @@ for (const f of files) {
   }
   readFileSync(f, "utf8").split("\n").forEach((line, i) => { if (BANNED.test(line)) hits.push(`${f}:${i + 1}: ${line.trim().slice(0, 120)}`); });
 }
-// The server calls out to one place only: lib/google.ts downloads Google's public sign-in keys for the owner's admin login.
-const ALLOWED = "lib/google.ts";
-const google = readFileSync(ALLOWED, "utf8").match(/https:\/\/[^"\s]+/g).filter((u) => !u.startsWith("https://accounts.google.com"));
-if (google.join() !== "https://www.googleapis.com/oauth2/v3/certs") hits.push(`${ALLOWED} contacts something other than Google's sign-in keys: ${google.join(", ")}`);
+// The server calls out from one file only: lib/email-code.ts asks Neon Auth to send and check the owner's admin sign-in code.
+const ALLOWED = "lib/email-code.ts";
+const source = readFileSync(ALLOWED, "utf8");
+if (/https?:\/\//.test(source) || (source.match(/\bfetch\(/g) ?? []).length !== 1 || !source.includes("fetch(`${process.env.NEON_AUTH_BASE_URL")) hits.push(`${ALLOWED} may only contact NEON_AUTH_BASE_URL`);
 const fetches = files.filter((f) => /^(app|lib)\/.*\.tsx?$/.test(f) && f !== ALLOWED).filter((f) => /\bfetch\(|https?\.request|axios|undici/.test(readFileSync(f, "utf8")));
 if (fetches.length) hits.push(`server code makes network calls: ${fetches.join(", ")}`);
 if (hits.length) { console.error("AI references or outbound calls found:\n" + hits.join("\n")); process.exit(1); }
-console.log(`No AI providers, SDKs, endpoints or keys in ${files.length} files. The server's only outbound request is for Google's public sign-in keys.`);
+console.log(`No AI providers, SDKs, endpoints or keys in ${files.length} files. The server's only outbound requests send and check the owner's sign-in code.`);
