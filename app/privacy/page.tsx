@@ -7,6 +7,7 @@ const ITEMS: [string, string][] = [
   ["Your account", "Your name, email and time zone, and a scrambled form of your password that can't be turned back into it."],
   ["Your plans", "The journeys, tasks, budgets and documents you add. Other people can see a plan only if you share its link."],
   ["Logins", "When you sign up, log in, open a demo or reset your password, with the kind of browser, such as Chrome on Android, and the town your connection appears to come from. Kept for 90 days."],
+  ["Google sign-in", "If you use it, Google tells DayZero your name, email address and an id for your Google account. DayZero never gets your Google password or access to your mail or files."],
   ["Password resets", "If you ask for one, your email address goes to Neon Auth, which sends the code and keeps the address."],
   ["Demos", "A demo is deleted after 24 hours. A record of when it was used, from which browser and town, and how much was done in it is kept for 90 days."],
   ["Visits", "While a page is open, a random number for that tab, the section you are in, when you arrived and how long the page took to load. If you are logged in, it is linked to your account. Kept for 30 days."],

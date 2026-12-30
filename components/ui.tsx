@@ -12,6 +12,7 @@ const KIND = {
   danger: "border border-late-fill/45 bg-panel text-late hover:bg-late-wash",
 };
 type Kind = keyof typeof KIND;
+export const buttonClass = (kind: Kind = "plain", className?: string) => cx(BTN, KIND[kind], className);
 export const Button = ({ kind = "plain", className, ...p }: ComponentProps<"button"> & { kind?: Kind }) => <button type="button" {...p} className={cx(BTN, KIND[kind], className)} />;
 export const ButtonLink = ({ kind = "plain", className, ...p }: ComponentProps<typeof Link> & { kind?: Kind }) => <Link {...p} className={cx(BTN, KIND[kind], className as string)} />;
 export const ICON_BTN = "inline-flex size-9 shrink-0 items-center justify-center rounded-md text-soft transition-colors hover:bg-sunk hover:text-ink disabled:opacity-35";

@@ -11,7 +11,7 @@ import { appUrl } from "./url";
 
 /**
  * Admin access is a second, shorter session on top of the owner's own DayZero account. It belongs to
- * one email address, set in ADMIN_EMAIL and proved with a one-time code. A normal login never grants it.
+ * one email address, set in ADMIN_EMAIL and proved with a one-time code or by Google. A normal login never grants it.
  */
 export const ADMIN_COOKIE = "dz_owner";
 export const ADMIN_HOURS = 12;
@@ -32,6 +32,12 @@ export async function requireAdmin(): Promise<User> {
   const user = await currentUser();
   return user && (await isAdmin()) ? user : redirect("/admin/sign-in");
 }
+/** Opens the admin pages in this browser, once the owner's address has been proved by a code or by Google. */
+export async function grantAdmin() {
+  const token = randomToken();
+  await many(`WITH old AS (DELETE FROM admin_sessions WHERE expires_at < now()) INSERT INTO admin_sessions (token_hash, expires_at) VALUES ($1, now() + $2 * interval '1 hour')`, [sha256(token), ADMIN_HOURS]);
+  (await cookies()).set(ADMIN_COOKIE, token, { httpOnly: true, sameSite: "lax", path: "/", maxAge: ADMIN_HOURS * 3600, secure: process.env.NODE_ENV === "production" && process.env.INSECURE_COOKIES !== "1" });
+}
 export async function endAdmin() {
   const jar = await cookies(), token = jar.get(ADMIN_COOKIE)?.value;
   if (!token) return;
@@ -44,18 +50,18 @@ export async function ownerAccount(email: string) {
   if (found) return found.id;
   const word = email.split("@")[0].replace(/[^a-z]+/gi, " ").trim() || "Owner";
   const id = await createUser({ name: word[0].toUpperCase() + word.slice(1), email, password: randomToken() });
-  await many(`UPDATE users SET onboarded_at = now() WHERE id = $1`, [id]);
+  await many(`UPDATE users SET onboarded_at = now(), email_verified_at = now() WHERE id = $1`, [id]);
   return id;
 }
 
 /** Runs one of the sign-in forms. `run` returns the path to land on. */
-export async function adminForm(req: NextRequest, back: string, run: (form: FormData, cookies: NextResponse["cookies"]) => Promise<string>) {
+export async function adminForm(req: NextRequest, back: string, run: (form: FormData) => Promise<string>) {
   const base = appUrl(req), res = new NextResponse(null, { status: 303, headers: { "Cache-Control": "no-store" } });
   let to = "/admin/sign-in";
   try {
     const origin = req.headers.get("origin");
     if (origin && origin !== base) throw new AppError("forbidden", "This request came from another site.");
-    if (adminConfig()) to = await run(await req.formData(), res.cookies);
+    if (adminConfig()) to = await run(await req.formData());
   } catch (e) {
     const limited = e instanceof AppError && e.code === "rate_limited";
     if (!(e instanceof AppError)) console.error("admin sign-in failed", e);

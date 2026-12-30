@@ -129,9 +129,13 @@ The end-to-end test also runs against a live deployment. It creates two throwawa
 
 Colours, type and dark theme are tokens in `app/globals.css`; shared controls are in `components/ui.tsx`. Theme, row density, collapsed sidebar, checklist view and Focus Mode are remembered per browser in `localStorage` and applied before the first paint (`lib/prefs.ts`). A milestone is a finished phase (`lib/domain/milestones.ts`), so nothing extra is stored for the timeline.
 
+## Google sign-in
+
+Optional, and off until `GOOGLE_CLIENT_ID` is set. Google sends back a signed token and the server checks it against Google's public keys, so there is no client secret. Setup and how existing accounts are linked: `docs/DEPLOY.md`.
+
 ## Admin pages
 
-The owner uses the normal dashboard with an extra Admin section: who is on the site now, every account (customers, demos and test accounts), logins, and performance. They enter their email at `/admin`, receive a 6-digit code, and are signed in to their own DayZero account with admin access for 12 hours. A normal login never grants admin access, and nobody can register the owner's address with a password. An account's page shows its logins with browser and town, visits, connected apps and the kinds of action taken, never what is in a plan or a document. From there the owner can sign the person out, pause or restore the account, or delete it. When a demo is deleted, a short record of it is kept for 90 days.
+The owner uses the normal dashboard with an extra Admin section: who is on the site now, every account (customers, demos and test accounts), logins, and performance. They enter their email at `/admin`, receive a 6-digit code (or use Google, if it is set up), and are signed in to their own DayZero account with admin access for 12 hours. A normal login never grants admin access, and nobody can register the owner's address with a password. An account's page shows its logins with browser and town, visits, connected apps and the kinds of action taken, never what is in a plan or a document. From there the owner can sign the person out, pause or restore the account, or delete it. When a demo is deleted, a short record of it is kept for 90 days.
 
 It is closed until two environment variables are set:
 

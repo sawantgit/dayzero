@@ -36,9 +36,9 @@ const post = (run: typeof login, path: string, form: Record<string, string>, hea
   run(new NextRequest(`${SITE}/admin/${path}`, { method: "POST", headers: { "x-forwarded-for": randomUUID(), origin: SITE, ...headers }, body: new URLSearchParams(form) }));
 const ask = (email: string, h?: Record<string, string>) => post(requestCode, "code", { email }, h).then((r) => r.headers.get("location"));
 async function enter(code: string, h?: Record<string, string>) {
-  const res = await post(login, "login", { code }, h), session = res.cookies.get(ADMIN_COOKIE)?.value;
-  jar.delete(ADMIN_COOKIE); if (session) jar.set(ADMIN_COOKIE, session);
-  return { to: res.headers.get("location"), session };
+  jar.delete(ADMIN_COOKIE);
+  const res = await post(login, "login", { code }, h);
+  return { to: res.headers.get("location"), session: jar.get(ADMIN_COOKIE) };
 }
 
 beforeAll(async () => {

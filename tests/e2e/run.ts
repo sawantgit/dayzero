@@ -57,6 +57,13 @@ try {
     await page.getByLabel("Password").fill(password); await page.getByRole("button", { name: "Log in" }).click(); await page.waitForURL("**/overview"); await page.reload(); await page.getByText(/Good (morning|afternoon|evening), Asha/).waitFor();
     assert.equal(await page.getByRole("heading", { name: "Admin" }).count(), 0); await page.goto(`${BASE}/admin/accounts`); await page.waitForURL("**/admin/sign-in"); await page.goto(`${BASE}/overview`);
   });
+  await step("Continue with Google goes to Google when it is set up, and is not shown when it isn't", async () => {
+    const p = await (await browser.newContext()).newPage(); await p.goto(`${BASE}/login`);
+    const link = p.getByRole("link", { name: "Continue with Google" }), on = (await link.count()) > 0, r = await p.request.get(`${BASE}/auth/google?next=/journeys`, { maxRedirects: 0 }), to = new URL(r.headers().location);
+    if (r.status() !== 303) throw new Error(`HTTP ${r.status()}`);
+    if (on ? to.host !== "accounts.google.com" || to.searchParams.get("redirect_uri") !== `${BASE}/auth/google/callback` : to.href !== `${BASE}/login`) throw new Error(`went to ${to.origin}${to.pathname}`);
+    await p.context().close();
+  });
   await step("a forgotten password can be reset by email, without revealing who has an account", async () => {
     // An address with no account, so nothing is sent to anyone.
     const p = await (await browser.newContext()).newPage(); await p.goto(`${BASE}/login`); await p.getByRole("link", { name: "Forgot your password?" }).click(); await p.waitForURL("**/forgot");

@@ -18,7 +18,7 @@ export async function resetPassword(input: { email: string; code: string; passwo
   if (!user) throw new AppError("invalid_input", "That code is wrong or has expired. Check the newest email, or ask for a new code.");
   const hash = await hashPassword(input.password);
   await tx(async (db) => {
-    await db.query(`UPDATE users SET password_hash = $2 WHERE id = $1`, [user.id, hash]);
+    await db.query(`UPDATE users SET password_hash = $2, email_verified_at = coalesce(email_verified_at, now()) WHERE id = $1`, [user.id, hash]);
     await db.query(`DELETE FROM sessions WHERE user_id = $1`, [user.id]);
   });
   return user.id;

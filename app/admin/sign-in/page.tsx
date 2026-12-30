@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { GoogleButton } from "@/components/google-button";
 import { Button, Field, Input, Wordmark } from "@/components/ui";
 import { adminConfig, isAdmin } from "@/lib/admin";
 import { currentUser } from "@/lib/auth";
+import { googleClientId } from "@/lib/google";
 
 export const metadata: Metadata = { title: "Admin", robots: { index: false, follow: false } };
 const ERRORS: Record<string, string> = {
@@ -31,8 +33,8 @@ export default async function SignIn({ searchParams }: { searchParams: Promise<{
             </form>
             <p className="mt-5 text-sm text-soft"><Link href="/admin/sign-in" className="font-medium text-accent-text underline underline-offset-2">Send a new code</Link></p>
           </> : <>
-            <p className="mt-2 text-soft">Only the owner can open the admin pages. Enter your Gmail address to get a sign-in code.</p>
-            {alert}
+            <p className="mt-2 text-soft">Only the owner can open the admin pages.{googleClientId() ? "" : " Enter your Gmail address to get a sign-in code."}</p>
+            {googleClientId() ? <div className="mt-6"><GoogleButton next="/admin" error={error} /></div> : alert}
             <form action="/admin/code" method="post" className="mt-6 space-y-4">
               <Field label="Email"><Input name="email" type="email" autoComplete="email" required /></Field>
               <Button type="submit" kind="primary" className="w-full">Email me a code</Button>

@@ -68,7 +68,7 @@ export const documentUpdate = z.strictObject({ name: text(200).min(1), category:
 
 export const email = z.string().trim().toLowerCase().max(254).pipe(z.email("Enter a valid email address"));
 export const password = z.string().min(10, "Use at least 10 characters").max(200);
-const timezone = z.string().max(64).refine((tz) => { try { new Intl.DateTimeFormat("en", { timeZone: tz }); return true; } catch { return false; } }, "Unknown time zone");
+export const timezone = z.string().max(64).refine((tz) => { try { new Intl.DateTimeFormat("en", { timeZone: tz }); return true; } catch { return false; } }, "Unknown time zone");
 export const register = z.object({ name: text(80).min(1, "Enter your name"), email, password, timezone: timezone.optional() });
 export const login = z.object({ email, password: z.string().max(200) });
 export const profile = z.strictObject({ name: text(80).min(1), timezone, workspace_name: text(80).min(1), onboarded: z.literal(true) }).partial();
