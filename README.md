@@ -46,7 +46,7 @@ One deployable app, one database. The web API and the MCP tools call the same fu
 | --- | --- |
 | Understands the goal, decides the phases, writes tasks and documents, estimates costs | Stores, validates, checks permissions, does date and budget arithmetic, prevents dependency loops, tracks progress, shares |
 
-DayZero never calls Claude or any other model. `npm run check:no-ai` fails if an AI provider, SDK, endpoint or key name appears in the code or the installed packages, or if server code makes an outbound HTTP call other than the one in `lib/email-code.ts`, which sends and checks the emailed codes for password resets and admin sign-in.
+DayZero never calls Claude or any other model. `npm run check:no-ai` fails if an AI provider, SDK, endpoint or key name appears in the code or the installed packages, or if server code makes an outbound HTTP call other than two: `lib/email-code.ts` sends and checks the emailed codes for password resets and admin sign-in, and `lib/google.ts` downloads Google's public keys to check a Google sign-in.
 
 ## MCP server
 
